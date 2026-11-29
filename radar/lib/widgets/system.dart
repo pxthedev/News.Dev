@@ -8,6 +8,7 @@ import '../l10n/app_copy.dart';
 import '../routes.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
+import 'glass_tab_bar.dart';
 import 'liquid_glass.dart';
 import 'primitives.dart';
 
@@ -47,10 +48,7 @@ class FloatingTabBar extends StatelessWidget {
     if (useLiquidGlass(context)) {
       return SizedBox(
         height: RSize.tabBar,
-        child: LiquidGlass(
-          borderRadius: BorderRadius.circular(RRadius.pill),
-          child: Padding(padding: const EdgeInsets.all(8), child: row),
-        ),
+        child: GlassTabBar(items: radarTabs, index: index, onTap: onTap),
       );
     }
     return Container(

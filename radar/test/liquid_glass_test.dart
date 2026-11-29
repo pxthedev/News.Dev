@@ -42,4 +42,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(selected, 2);
   });
+
+  testWidgets('arrastar a lente pela barra escolhe a aba onde o dedo solta',
+      (tester) async {
+    var selected = 0;
+    await tester.pumpWidget(_app(
+      TargetPlatform.iOS,
+      SizedBox(
+        width: 400,
+        child: StatefulBuilder(
+          builder: (context, setState) => FloatingTabBar(
+              index: selected, onTap: (i) => setState(() => selected = i)),
+        ),
+      ),
+    ));
+    final bar = tester.getRect(find.byType(FloatingTabBar));
+    final gesture =
+        await tester.startGesture(Offset(bar.left + 40, bar.center.dy));
+    await tester.pump(const Duration(milliseconds: 200));
+    // Durante o gesto a lente de vidro aparece por cima da barra.
+    await gesture.moveTo(Offset(bar.right - 60, bar.center.dy));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(find.byType(BackdropFilter), findsNWidgets(2));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(selected, 3);
+    // Assentada, a lente volta a ser a pílula e some o segundo vidro.
+    expect(find.byType(BackdropFilter), findsOneWidget);
+  });
 }
