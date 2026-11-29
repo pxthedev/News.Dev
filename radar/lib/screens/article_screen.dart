@@ -15,8 +15,8 @@ import '../widgets/primitives.dart';
 import '../l10n/app_copy.dart';
 import '../widgets/article_comments.dart';
 import 'full_article_screen.dart';
-import 'publisher_reader_screen.dart';
 import '../services/article_text.dart';
+import '../widgets/hidden_article_reader.dart';
 
 /// 06 · Matéria
 class ArticleScreen extends StatefulWidget {
@@ -32,7 +32,6 @@ class _ArticleScreenState extends State<ArticleScreen> {
   Future<ArticleTranslation>? _translation;
   Article? _article;
   bool _fetching = false;
-  bool _extracting = false;
   String? _error;
 
   @override
@@ -76,29 +75,48 @@ class _ArticleScreenState extends State<ArticleScreen> {
     }
   }
 
-  /// Modo leitura: extrai o texto da página do veículo no aparelho e abre no
-  /// leitor do app. Sem texto reconhecível, abre a página do veículo no app.
-  Future<void> _readPublisherText(
-      Article article, ({String name, Uri url}) publisher) async {
-    if (_extracting) return;
-    setState(() => _extracting = true);
+  /// Modo leitura: o texto da matéria é buscado na página do veículo, no
+  /// próprio aparelho, assim que a matéria abre. Primeiro por HTTP; se o site
+  /// bloquear, por uma WebView invisível. A página do veículo nunca é aberta.
+  List<String>? _publisherText;
+  Uri? _hiddenReaderUrl;
+  String? _textFor;
+
+  Future<void> _loadPublisherText(Uri url) async {
+    if (kIsWeb) return;
+    setState(() {
+      _publisherText = null;
+      _textFor = url.toString();
+    });
     var paragraphs = const <String>[];
     try {
-      if (!kIsWeb) paragraphs = await ArticleText.instance.fetch(publisher.url);
+      paragraphs = await ArticleText.instance.fetch(url);
     } on Exception {
       paragraphs = const [];
     }
-    if (!mounted) return;
-    setState(() => _extracting = false);
-    if (paragraphs.isEmpty) {
-      await PublisherReaderScreen.open(context,
-          url: publisher.url,
-          publisher: publisher.name,
-          articleId: article.id,
-          title: article.title);
-      return;
+    if (!mounted || _textFor != url.toString()) return;
+    if (paragraphs.isNotEmpty) {
+      setState(() {
+        _publisherText = paragraphs;
+      });
+    } else {
+      // O resultado chega por _onHiddenReader.
+      setState(() => _hiddenReaderUrl = url);
     }
-    await Navigator.of(context).push(MaterialPageRoute<void>(
+  }
+
+  void _onHiddenReader(Uri url, List<String> paragraphs) {
+    if (!mounted || _textFor != url.toString()) return;
+    setState(() {
+      _publisherText = paragraphs;
+      _hiddenReaderUrl = null;
+    });
+  }
+
+  void _openPublisherText(Article article, ({String name, Uri url}) publisher) {
+    final paragraphs = _publisherText;
+    if (paragraphs == null || paragraphs.isEmpty) return;
+    Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => FullArticleScreen(
         articleId: article.id,
         title: article.title,
@@ -373,16 +391,34 @@ class _ArticleScreenState extends State<ArticleScreen> {
                 ] else if (paragraphs.isEmpty && readOn != null) ...[
                   // Sem texto guardado: o aparelho busca o texto na página do
                   // veículo e mostra no leitor do app (modo leitura).
+                  if (_textFor != readOn.url.toString() && !kIsWeb)
+                    _StartOnce(() => _loadPublisherText(readOn.url)),
                   const SizedBox(height: 16),
-                  RButton(
-                    context.tr(_extracting
-                        ? 'Carregando o texto…'
-                        : 'Ler matéria completa'),
-                    icon: Icons.arrow_forward,
-                    onPressed: _extracting
-                        ? null
-                        : () => _readPublisherText(article, readOn),
-                  ),
+                  if (_publisherText == null || _publisherText!.isNotEmpty)
+                    RButton(
+                      context.tr(_publisherText == null
+                          ? 'Carregando o texto…'
+                          : 'Ler matéria completa'),
+                      icon: Icons.arrow_forward,
+                      onPressed: _publisherText == null
+                          ? null
+                          : () => _openPublisherText(article, readOn),
+                    )
+                  else ...[
+                    Text(
+                        context.tr(
+                            'Esta matéria não tem texto para leitura no app (por exemplo, é um vídeo).'),
+                        style: RText.footnote.withColor(RColors.textSecondary)),
+                    RButton('Tentar de novo',
+                        kind: RButtonKind.text,
+                        onPressed: () => _loadPublisherText(readOn.url)),
+                  ],
+                  if (_hiddenReaderUrl case final hidden?)
+                    HiddenArticleReader(
+                      key: ValueKey(hidden),
+                      url: hidden,
+                      onResult: (p) => _onHiddenReader(hidden, p),
+                    ),
                 ],
                 if (article.sources.isNotEmpty) ...[
                   const SizedBox(height: 16),
@@ -542,4 +578,26 @@ class _SynopsisCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Dispara [action] uma vez, depois do quadro atual (não pode ser no build).
+class _StartOnce extends StatefulWidget {
+  const _StartOnce(this.action);
+  final VoidCallback action;
+
+  @override
+  State<_StartOnce> createState() => _StartOnceState();
+}
+
+class _StartOnceState extends State<_StartOnce> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.action();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }

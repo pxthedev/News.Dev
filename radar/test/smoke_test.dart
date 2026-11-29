@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:radar/services/article_text.dart';
 import 'package:radar/app.dart';
 import 'package:radar/data/mock_repository.dart';
 import 'package:radar/data/models.dart';
@@ -103,12 +104,19 @@ void main() {
     await tester.pump();
     expect(find.text('Nvidia', skipOffstage: false), findsWidgets);
 
+    // Sem texto guardado: o app busca o texto na página do veículo ao abrir
+    // a matéria e o botão leva ao leitor do app (nunca ao site).
+    ArticleText.instance = _FakeArticleText();
     unawaited(Routes.openArticle('rss-preview'));
     await tester.pumpAndSettle();
-    // Sem texto aberto: o botão abre a página do veículo dentro do app.
     expect(find.text('Ler matéria completa'), findsOneWidget);
-    expect(find.text('O texto completo não está disponível no app.'),
-        findsNothing);
+    await tester.tap(find.text('Ler matéria completa'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Primeiro parágrafo extraído'), findsOneWidget);
+    expect(find.textContaining('Texto publicado por'), findsOneWidget);
+    Navigator.of(tester.element(find.textContaining('Texto publicado por')))
+        .pop();
+    await tester.pumpAndSettle();
     expect(find.text('Fontes'), findsOneWidget);
 
     // Desmonta pra cancelar timers (polling de notícias novas, toasts).
@@ -172,6 +180,15 @@ class _AuthenticatedState extends AppState {
       : super(repo: repo, onboarded: true);
   @override
   bool get isAccount => true;
+}
+
+class _FakeArticleText extends ArticleText {
+  @override
+  Future<List<String>> fetch(Uri url) async => const [
+        'Primeiro parágrafo extraído da página do veículo para leitura.',
+        'Segundo parágrafo com mais detalhes da matéria publicada.',
+        'Terceiro parágrafo que fecha o texto da matéria.',
+      ];
 }
 
 class _TranslationRepository extends MockRepository {

@@ -207,4 +207,24 @@ class GoogleNewsTest {
             "https://g1.globo.com/tecnologia/noticia/2026/11/28/data-centers.ghtml",
             "Data centers gigantes invadem bairros"));
   }
+
+  @org.junit.jupiter.api.Test
+  void videoPagesAndSearchTrendNotesAreNotArticles() {
+    org.junit.jupiter.api.Assertions.assertTrue(
+        GoogleNewsCollector.offTopicPage(
+            "https://g1.globo.com/pr/parana/videos-boa-noite-parana/video/ia-ajuda-1.ghtml",
+            "Inteligência artificial ajuda médicos"));
+    org.junit.jupiter.api.Assertions.assertTrue(
+        GoogleNewsCollector.offTopicPage(
+            "https://g1.globo.com/sp/sorocaba-jundiai/video/youtuber-e-alvo.ghtml",
+            "Youtuber é alvo de operação"));
+    org.junit.jupiter.api.Assertions.assertTrue(
+        GoogleNewsCollector.offTopicPage(
+            "https://entretenimento.r7.com/cinema/doutor-destino-28112026/",
+            "Doutor Destino é um dos assuntos mais buscados no Google nesta sexta"));
+    org.junit.jupiter.api.Assertions.assertFalse(
+        GoogleNewsCollector.offTopicPage(
+            "https://g1.globo.com/tecnologia/noticia/2026/11/28/videogames-crescem.ghtml",
+            "Videogames crescem no Brasil"));
+  }
 }

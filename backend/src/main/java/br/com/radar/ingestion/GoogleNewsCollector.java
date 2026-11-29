@@ -278,7 +278,10 @@ public class GoogleNewsCollector {
     return inserted;
   }
 
-  /** Conteúdo patrocinado, resumos de vídeo do dia e transmissões ao vivo não são matérias. */
+  /**
+   * Não são matérias com texto para ler no app: conteúdo patrocinado, páginas de vídeo, resumos de
+   * vídeo do dia, transmissões ao vivo e notas automáticas de "assuntos mais buscados".
+   */
   static boolean offTopicPage(String url, String title) {
     String path = url.toLowerCase(Locale.ROOT);
     String head = title.strip().toLowerCase(Locale.ROOT);
@@ -286,8 +289,11 @@ public class GoogleNewsCollector {
         || path.contains("publieditorial")
         || path.contains("/patrocinado")
         || path.matches("https?://[^/]+/[a-z]{2}/[^?#]*/edicao/.*")
+        || path.contains("/video/")
+        || path.matches("https?://[^/]+/[^?#]*/videos-[^/]+/.*")
         || head.startsWith("vídeos do ")
-        || head.startsWith("ao vivo");
+        || head.startsWith("ao vivo")
+        || head.contains("um dos assuntos mais buscados");
   }
 
   /**

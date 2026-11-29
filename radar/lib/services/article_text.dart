@@ -10,10 +10,15 @@ import 'package:http/http.dart' as http;
 class ArticleText {
   ArticleText({http.Client? client}) : _client = client ?? http.Client();
 
-  static final instance = ArticleText();
+  /// Trocável nos testes (sem rede).
+  static ArticleText instance = ArticleText();
 
   final http.Client _client;
   final _cache = <String, List<String>>{};
+
+  /// Guarda o texto extraído por outro caminho (WebView) para a próxima vez.
+  void remember(Uri url, List<String> paragraphs) =>
+      _cache[url.toString()] = paragraphs;
 
   /// Parágrafos da matéria em [url]; lista vazia quando a página não tem um
   /// texto reconhecível (aí o app abre a página do veículo).
