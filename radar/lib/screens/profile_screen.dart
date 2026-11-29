@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../routes.dart';
+import '../services/platform_services.dart';
 import '../l10n/app_copy.dart';
 import '../sheets/community_sheet.dart';
 import '../state/app_state.dart';
@@ -54,39 +55,7 @@ class ProfileScreen extends StatelessWidget {
       padding:
           EdgeInsets.fromLTRB(20, top + 8, 20, RSize.tabClearance(context)),
       children: [
-        Row(
-          children: [
-            InitialsAvatar(state.initials, size: 60, photo: state.userAvatar),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Semantics(
-                      header: true,
-                      child: Text(state.userName, style: RText.title3)),
-                  const SizedBox(height: 2),
-                  Text(
-                      context.tr('Leitor desde {date}', {
-                        'date': MaterialLocalizations.of(context)
-                            .formatMonthYear(
-                                state.memberSince ?? DateTime.now())
-                      }),
-                      style: RText.footnote.withColor(RColors.textSecondary)),
-                ],
-              ),
-            ),
-            CircleButton(
-                icon: Icons.more_horiz,
-                label: 'Mais opções',
-                onTap: () => _more(context, state)),
-          ],
-        ),
-        if (state.userBio.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Text(state.userBio,
-              style: RText.body.withColor(RColors.textSecondary)),
-        ],
+        _ProfileHeader(state: state, onMore: () => _more(context, state)),
         if (state.isAccount) ...[
           const SizedBox(height: 12),
           RButton(
@@ -245,6 +214,129 @@ class ProfileScreen extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// Cabeçalho personalizável: faixa na cor de destaque, foto, selo e detalhes.
+class _ProfileHeader extends StatelessWidget {
+  const _ProfileHeader({required this.state, required this.onMore});
+  final AppState state;
+  final VoidCallback onMore;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = state.userAccent;
+    final details = [
+      if (state.userPronouns.isNotEmpty) state.userPronouns,
+      if (state.userLocation.isNotEmpty) state.userLocation,
+    ];
+    final website = state.userWebsite;
+    return RCard(
+      radius: RRadius.cardLg,
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            height: 72,
+            decoration: BoxDecoration(
+              borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(RRadius.cardLg)),
+              gradient: LinearGradient(
+                colors: [accent.color, accent.color.withValues(alpha: 0.35)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+            alignment: Alignment.topRight,
+            padding: const EdgeInsets.all(10),
+            child: CircleButton(
+                icon: Icons.more_horiz, label: 'Mais opções', onTap: onMore),
+          ),
+          Transform.translate(
+            offset: const Offset(0, -32),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: const BoxDecoration(
+                        color: RColors.bgCard, shape: BoxShape.circle),
+                    child: InitialsAvatar(state.initials,
+                        size: 66, color: accent.color, photo: state.userAvatar),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Semantics(
+                          header: true,
+                          child: Text(state.userName,
+                              overflow: TextOverflow.ellipsis,
+                              style: RText.title3),
+                        ),
+                      ),
+                      if (state.isVerified) ...[
+                        const SizedBox(width: 6),
+                        const VerifiedBadge(size: 20),
+                      ],
+                      if (state.isAdmin) ...[
+                        const SizedBox(width: 6),
+                        const AdminPill(),
+                      ],
+                    ],
+                  ),
+                  if (state.userHeadline.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(state.userHeadline,
+                        style: RText.subheadline.withColor(accent.color)),
+                  ],
+                  if (details.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(details.join(' · '),
+                        style: RText.footnote.withColor(RColors.textSecondary)),
+                  ],
+                  if (website.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Pressable(
+                      onTap: () => PlatformServices.instance.openUrl(website),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.link, size: 16, color: RColors.link),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                                website.replaceFirst(RegExp(r'^https?://'), ''),
+                                overflow: TextOverflow.ellipsis,
+                                style: RText.footnote.withColor(RColors.link)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 4),
+                  Text(
+                      context.tr('Leitor desde {date}', {
+                        'date': MaterialLocalizations.of(context)
+                            .formatMonthYear(
+                                state.memberSince ?? DateTime.now())
+                      }),
+                      style: RText.caption1.withColor(RColors.textTertiary)),
+                  if (state.userBio.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(state.userBio,
+                        style: RText.body.withColor(RColors.textSecondary)),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

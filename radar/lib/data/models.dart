@@ -250,7 +250,10 @@ class Entity {
 class ArticleComment {
   const ArticleComment(
       this.id, this.author, this.body, this.createdAt, this.mine,
-      {this.likeCount = 0, this.liked = false, this.replyCount = 0});
+      {this.likeCount = 0,
+      this.liked = false,
+      this.replyCount = 0,
+      this.authorVerified = false});
 
   final String id;
   final String author;
@@ -260,12 +263,14 @@ class ArticleComment {
   final int likeCount;
   final bool liked;
   final int replyCount;
+  final bool authorVerified;
 
   ArticleComment copyWith({int? likeCount, bool? liked, int? replyCount}) =>
       ArticleComment(id, author, body, createdAt, mine,
           likeCount: likeCount ?? this.likeCount,
           liked: liked ?? this.liked,
-          replyCount: replyCount ?? this.replyCount);
+          replyCount: replyCount ?? this.replyCount,
+          authorVerified: authorVerified);
 
   factory ArticleComment.fromJson(Json json) => ArticleComment(
         json.str('id'),
@@ -276,6 +281,7 @@ class ArticleComment {
         likeCount: json.integer('likeCount', fallback: 0),
         liked: json.boolean('liked'),
         replyCount: json.integer('replyCount', fallback: 0),
+        authorVerified: json.boolean('authorVerified'),
       );
 }
 
@@ -759,6 +765,13 @@ class UserProfile {
     this.email,
     this.bio = '',
     this.avatar,
+    this.headline = '',
+    this.pronouns = '',
+    this.location = '',
+    this.website = '',
+    this.accentColor,
+    this.admin = false,
+    this.verified = false,
   });
   final String id;
   final String name;
@@ -766,6 +779,15 @@ class UserProfile {
   final String? email;
   final String bio;
   final Uint8List? avatar;
+  final String headline;
+  final String pronouns;
+  final String location;
+  final String website;
+  final String? accentColor;
+  final bool admin;
+
+  /// Selo verde de conta verificada.
+  final bool verified;
 
   factory UserProfile.fromJson(Json j) {
     final raw = j.strOrNull('avatarBase64');
@@ -776,6 +798,13 @@ class UserProfile {
       email: j.strOrNull('email'),
       bio: j.strOrNull('bio') ?? '',
       avatar: raw == null ? null : base64Decode(raw),
+      headline: j.strOrNull('headline') ?? '',
+      pronouns: j.strOrNull('pronouns') ?? '',
+      location: j.strOrNull('location') ?? '',
+      website: j.strOrNull('website') ?? '',
+      accentColor: j.strOrNull('accentColor'),
+      admin: j.boolean('admin'),
+      verified: j.boolean('verified'),
     );
   }
 }

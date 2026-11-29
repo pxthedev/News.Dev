@@ -53,7 +53,23 @@ public class UserRepository {
         "email",
         u.getString("email"),
         "anonymous",
-        u.getString("email") == null);
+        u.getString("email") == null,
+        "headline",
+        u.getString("headline"),
+        "pronouns",
+        u.getString("pronouns"),
+        "location",
+        u.getString("location"),
+        "website",
+        u.getString("website"),
+        "accentColor",
+        u.getString("accentColor"),
+        "role",
+        u.getString("role"),
+        "admin",
+        "ADMIN".equals(u.getString("role")),
+        "verified",
+        Boolean.TRUE.equals(u.getBoolean("verified")));
   }
 
   public Map<String, Object> updateProfile(String user, ProfileUpdate profile) {
@@ -64,6 +80,16 @@ public class UserRepository {
     }
 
     var changes = map("name", name, "bio", profile.bio().strip());
+    optionalText(changes, "headline", profile.headline());
+    optionalText(changes, "pronouns", profile.pronouns());
+    optionalText(changes, "location", profile.location());
+    if (profile.website() != null)
+      changes.put(
+          "website",
+          profile.website().isBlank()
+              ? FieldValue.delete()
+              : validatedWebsite(profile.website().strip()));
+    if (profile.accentColor() != null) changes.put("accentColor", profile.accentColor());
     if (profile.avatarBase64() != null) {
       if (profile.removeAvatar())
         throw ApiException.invalid("Escolha uma única alteração de foto.");
@@ -73,6 +99,29 @@ public class UserRepository {
     }
     await(identities.userRef(user).update(changes));
     return profile(user);
+  }
+
+  private static void optionalText(Map<String, Object> changes, String field, String value) {
+    if (value == null) return;
+    String v = value.strip();
+    if (v.codePoints().anyMatch(Character::isISOControl))
+      throw ApiException.invalid("Remova caracteres inválidos do perfil.");
+    changes.put(field, v.isEmpty() ? FieldValue.delete() : v);
+  }
+
+  static String validatedWebsite(String raw) {
+    String url = raw.contains("://") ? raw : "https://" + raw;
+    try {
+      var uri = new java.net.URI(url);
+      String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+      if (!Set.of("http", "https").contains(scheme)
+          || uri.getHost() == null
+          || !uri.getHost().contains(".")
+          || uri.getUserInfo() != null) throw new java.net.URISyntaxException(url, "host");
+      return uri.toString();
+    } catch (java.net.URISyntaxException e) {
+      throw ApiException.invalid("Informe um site válido (ex.: https://seusite.com).");
+    }
   }
 
   static String validatedAvatar(String image) {

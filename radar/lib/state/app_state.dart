@@ -13,6 +13,7 @@ import '../services/news_alerts.dart';
 import '../services/platform_services.dart';
 import '../services/analytics.dart';
 import '../l10n/app_copy.dart';
+import '../theme/tokens.dart';
 import '../utils/format.dart';
 
 class ToastData {
@@ -54,6 +55,13 @@ class AppState extends ChangeNotifier {
   String userName = 'Leitor';
   String userBio = '';
   Uint8List? userAvatar;
+  String userHeadline = '';
+  String userPronouns = '';
+  String userLocation = '';
+  String userWebsite = '';
+  ProfileAccent userAccent = ProfileAccent.radar;
+  bool isAdmin = false;
+  bool isVerified = false;
   int _profileRevision = 0;
   String? userEmail;
   bool get isAccount =>
@@ -122,20 +130,40 @@ class AppState extends ChangeNotifier {
     memberSince = profile.createdAt;
     userBio = profile.bio;
     userAvatar = profile.avatar;
+    userHeadline = profile.headline;
+    userPronouns = profile.pronouns;
+    userLocation = profile.location;
+    userWebsite = profile.website;
+    userAccent = ProfileAccent.fromKey(profile.accentColor);
+    isAdmin = profile.admin;
+    isVerified = profile.verified;
   }
 
   Future<void> updateProfile(
       {required String name,
       required String bio,
       Uint8List? avatar,
-      bool removeAvatar = false}) async {
+      bool removeAvatar = false,
+      String? headline,
+      String? pronouns,
+      String? location,
+      String? website,
+      ProfileAccent? accent}) async {
     final repository = repo;
     if (repository is! HttpRepository || !isAccount) {
       throw const RepoException('Entre na conta para editar o perfil.');
     }
     final revision = ++_profileRevision;
     final result = await repository.updateProfile(
-        name: name, bio: bio, avatar: avatar, removeAvatar: removeAvatar);
+        name: name,
+        bio: bio,
+        avatar: avatar,
+        removeAvatar: removeAvatar,
+        headline: headline,
+        pronouns: pronouns,
+        location: location,
+        website: website,
+        accentColor: accent?.key);
     if (_disposed || revision != _profileRevision) return;
     _applyProfile(result);
     _schedulePersist();
@@ -213,6 +241,13 @@ class AppState extends ChangeNotifier {
     userEmail = null;
     userBio = '';
     userAvatar = null;
+    userHeadline = '';
+    userPronouns = '';
+    userLocation = '';
+    userWebsite = '';
+    userAccent = ProfileAccent.radar;
+    isAdmin = false;
+    isVerified = false;
     memberSince = null;
     week = const WeeklyStats(
         scoops: 0,
@@ -310,6 +345,13 @@ class AppState extends ChangeNotifier {
         'onboarded': onboarded,
         'userName': userName,
         'userBio': userBio,
+        'userHeadline': userHeadline,
+        'userPronouns': userPronouns,
+        'userLocation': userLocation,
+        'userWebsite': userWebsite,
+        'userAccent': userAccent.key,
+        'isAdmin': isAdmin,
+        'isVerified': isVerified,
         'memberSince': memberSince?.toUtc().toIso8601String(),
         'week': week.toJson(),
         'prefs': prefs.toJson(),
@@ -329,6 +371,13 @@ class AppState extends ChangeNotifier {
     onboarded = j.boolean('onboarded');
     userName = j.strOrNull('userName') ?? userName;
     userBio = j.strOrNull('userBio') ?? '';
+    userHeadline = j.strOrNull('userHeadline') ?? '';
+    userPronouns = j.strOrNull('userPronouns') ?? '';
+    userLocation = j.strOrNull('userLocation') ?? '';
+    userWebsite = j.strOrNull('userWebsite') ?? '';
+    userAccent = ProfileAccent.fromKey(j.strOrNull('userAccent'));
+    isAdmin = j.boolean('isAdmin');
+    isVerified = j.boolean('isVerified');
     memberSince = j['memberSince'] == null ? null : j.date('memberSince');
     if (j['week'] is Map) week = WeeklyStats.fromJson(j.obj('week'));
     if (j['prefs'] is Map) {

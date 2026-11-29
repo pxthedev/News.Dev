@@ -854,3 +854,35 @@ class HairlineDivider extends StatelessWidget {
         color: RColors.separator,
       );
 }
+
+/// Selo verde (cor do app) de conta verificada.
+class VerifiedBadge extends StatelessWidget {
+  const VerifiedBadge({super.key, this.size = 18});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = context.tr('Conta verificada');
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        label: label,
+        child: Icon(Icons.verified, size: size, color: RColors.radar),
+      ),
+    );
+  }
+}
+
+/// Pílula "ADM" das contas administradoras.
+class AdminPill extends StatelessWidget {
+  const AdminPill({super.key});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: context.tr('Administrador'),
+        child: const ExcludeSemantics(
+          child: TintPill('ADM',
+              icon: Icons.shield_outlined, color: RColors.radar),
+        ),
+      );
+}

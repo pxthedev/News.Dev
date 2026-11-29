@@ -10,7 +10,16 @@ public final class UserModels {
       @NotBlank @Size(max = 80) String name,
       @NotNull @Size(max = 160) String bio,
       @Size(max = 349528) String avatarBase64,
-      boolean removeAvatar) {}
+      boolean removeAvatar,
+      // Campos opcionais de personalização: null mantém o valor atual, "" remove.
+      @Size(max = 60) String headline,
+      @Size(max = 30) String pronouns,
+      @Size(max = 60) String location,
+      @Size(max = 120) String website,
+      @Pattern(regexp = ACCENTS) String accentColor) {}
+
+  /** Cores de destaque do perfil (paleta do app). */
+  public static final String ACCENTS = "radar|link|purple|orange|urgent|teal|pink";
 
   public record QuietHours(
       @NotNull @Pattern(regexp = "([01][0-9]|2[0-3]):[0-5][0-9]") String from,

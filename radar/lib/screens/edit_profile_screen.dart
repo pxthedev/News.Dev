@@ -20,6 +20,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final _form = GlobalKey<FormState>();
   late final TextEditingController _name;
   late final TextEditingController _bio;
+  late final TextEditingController _headline;
+  late final TextEditingController _pronouns;
+  late final TextEditingController _location;
+  late final TextEditingController _website;
+  late ProfileAccent _accent;
   Uint8List? _newPhoto;
   bool _removePhoto = false;
   bool _busy = false;
@@ -31,12 +36,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final state = AppScope.read(context);
     _name = TextEditingController(text: state.userName);
     _bio = TextEditingController(text: state.userBio);
+    _headline = TextEditingController(text: state.userHeadline);
+    _pronouns = TextEditingController(text: state.userPronouns);
+    _location = TextEditingController(text: state.userLocation);
+    _website = TextEditingController(text: state.userWebsite);
+    _accent = state.userAccent;
   }
 
   @override
   void dispose() {
     _name.dispose();
     _bio.dispose();
+    _headline.dispose();
+    _pronouns.dispose();
+    _location.dispose();
+    _website.dispose();
     super.dispose();
   }
 
@@ -99,6 +113,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         bio: _bio.text.trim(),
         avatar: _newPhoto,
         removeAvatar: _removePhoto,
+        headline: _headline.text.trim(),
+        pronouns: _pronouns.text.trim(),
+        location: _location.text.trim(),
+        website: _website.text.trim(),
+        accent: _accent,
       );
       if (!mounted) return;
       state.showToast(context.tr('Perfil atualizado.'));
@@ -131,7 +150,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 children: [
                   Center(
                       child: InitialsAvatar(state.initials,
-                          photo: picture, size: 88)),
+                          photo: picture, size: 88, color: _accent.color)),
                   const SizedBox(height: 12),
                   RButton(
                     picture == null ? 'Adicionar foto' : 'Trocar foto',
@@ -170,6 +189,100 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     maxLength: 160,
                     decoration:
                         InputDecoration(labelText: context.tr('Sobre você')),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _headline,
+                    enabled: !_busy,
+                    maxLength: 60,
+                    decoration: InputDecoration(
+                        labelText: context.tr('Título'),
+                        hintText: context.tr('Ex.: Dev mobile, Jornalista')),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: _pronouns,
+                          enabled: !_busy,
+                          maxLength: 30,
+                          decoration: InputDecoration(
+                              labelText: context.tr('Pronomes'),
+                              hintText: context.tr('ele/dele')),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _location,
+                          enabled: !_busy,
+                          maxLength: 60,
+                          textCapitalization: TextCapitalization.words,
+                          decoration: InputDecoration(
+                              labelText: context.tr('Localização')),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _website,
+                    enabled: !_busy,
+                    maxLength: 120,
+                    keyboardType: TextInputType.url,
+                    autocorrect: false,
+                    decoration: InputDecoration(
+                        labelText: context.tr('Site ou link'),
+                        hintText: 'https://'),
+                    validator: (value) {
+                      final v = value?.trim() ?? '';
+                      if (v.isEmpty) return null;
+                      final uri =
+                          Uri.tryParse(v.contains('://') ? v : 'https://$v');
+                      final ok = uri != null &&
+                          (uri.scheme == 'http' || uri.scheme == 'https') &&
+                          uri.host.contains('.');
+                      return ok ? null : context.tr('Informe um site válido.');
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  Text(context.tr('Cor de destaque'), style: RText.headline),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      for (final accent in ProfileAccent.values)
+                        Semantics(
+                          button: true,
+                          selected: accent == _accent,
+                          label: context.tr(accent.label),
+                          child: Pressable(
+                            onTap: _busy
+                                ? null
+                                : () => setState(() => _accent = accent),
+                            child: Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: accent.color,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                    color: accent == _accent
+                                        ? RColors.textPrimary
+                                        : Colors.transparent,
+                                    width: 3),
+                              ),
+                              child: accent == _accent
+                                  ? Icon(Icons.check,
+                                      size: 20, color: accent.onColor)
+                                  : null,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                   if (_error case final error?) ...[
                     const SizedBox(height: 8),

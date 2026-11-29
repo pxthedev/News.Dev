@@ -252,11 +252,20 @@ class _ArticleCommentsState extends State<ArticleComments> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                          comment.author.isEmpty
-                              ? context.tr('Leitor')
-                              : comment.author,
-                          style: RText.headline),
+                      Row(children: [
+                        Flexible(
+                          child: Text(
+                              comment.author.isEmpty
+                                  ? context.tr('Leitor')
+                                  : comment.author,
+                              overflow: TextOverflow.ellipsis,
+                              style: RText.headline),
+                        ),
+                        if (comment.authorVerified) ...[
+                          const SizedBox(width: 4),
+                          const VerifiedBadge(size: 16),
+                        ],
+                      ]),
                       Text(
                           MaterialLocalizations.of(context)
                               .formatMediumDate(comment.createdAt),

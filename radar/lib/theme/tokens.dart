@@ -21,15 +21,44 @@ abstract final class RColors {
   static const purple = Color(0xFFBF5AF2);
   static const orange = Color(0xFFFF9F0A);
 
+  static const teal = Color(0xFF40C8E0);
+  static const pink = Color(0xFFFF375F);
+
   static const separator = Color(0xFF38383A);
 
   /// Fundo de ícones: cor da categoria com 16–18% de opacidade.
-  static Color tint(Color c, [double alpha = 0.17]) => c.withValues(alpha: alpha);
+  static Color tint(Color c, [double alpha = 0.17]) =>
+      c.withValues(alpha: alpha);
+}
+
+/// Cores de destaque que o leitor pode escolher para o perfil.
+/// A chave é o valor salvo no backend (`accentColor`).
+enum ProfileAccent {
+  radar('radar', 'Verde', RColors.radar),
+  link('link', 'Azul', RColors.link),
+  purple('purple', 'Roxo', RColors.purple),
+  orange('orange', 'Laranja', RColors.orange),
+  urgent('urgent', 'Vermelho', RColors.urgent),
+  teal('teal', 'Ciano', RColors.teal),
+  pink('pink', 'Rosa', RColors.pink);
+
+  const ProfileAccent(this.key, this.label, this.color);
+  final String key;
+  final String label;
+  final Color color;
+
+  /// Cor do texto/ícone sobre a cor de destaque.
+  Color get onColor => this == radar ? RColors.onRadar : Colors.white;
+
+  static ProfileAccent fromKey(String? key) => ProfileAccent.values
+      .firstWhere((a) => a.key == key, orElse: () => ProfileAccent.radar);
 }
 
 /// Escala tipográfica iOS. A fonte é a do sistema (SF Pro no iPhone).
 abstract final class RText {
-  static TextStyle _s(double size, double lineHeight, FontWeight weight, {double tracking = -0.01}) => TextStyle(
+  static TextStyle _s(double size, double lineHeight, FontWeight weight,
+          {double tracking = -0.01}) =>
+      TextStyle(
         fontSize: size,
         height: lineHeight / size,
         fontWeight: weight,
@@ -87,7 +116,8 @@ abstract final class RSize {
   static const screenPadding = EdgeInsets.symmetric(horizontal: RSpace.screen);
 
   /// Espaço no fim das listas pra o conteúdo não ficar atrás da tab bar.
-  static double tabClearance(BuildContext context) => MediaQuery.paddingOf(context).bottom + tabBar + 40;
+  static double tabClearance(BuildContext context) =>
+      MediaQuery.paddingOf(context).bottom + tabBar + 40;
 }
 
 extension RTextStyleX on TextStyle {

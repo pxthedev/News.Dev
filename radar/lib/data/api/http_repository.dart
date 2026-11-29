@@ -126,13 +126,12 @@ class HttpRepository extends RadarRepository {
     Set<NewsCategory> topics = const {},
     bool showRumors = false,
   }) async {
-    final j = await _get('/v1/feed/new-count',
-        {
-          'since': since,
-          'filter': filter.slug,
-          'rumors': showRumors,
-          'topics': _topics(topics),
-        });
+    final j = await _get('/v1/feed/new-count', {
+      'since': since,
+      'filter': filter.slug,
+      'rumors': showRumors,
+      'topics': _topics(topics),
+    });
     return j.integer('count');
   }
 
@@ -258,11 +257,21 @@ class HttpRepository extends RadarRepository {
       {required String name,
       required String bio,
       Uint8List? avatar,
-      bool removeAvatar = false}) async {
+      bool removeAvatar = false,
+      String? headline,
+      String? pronouns,
+      String? location,
+      String? website,
+      String? accentColor}) async {
     _checkOnline();
     return UserProfile.fromJson(await api.put('/v1/me', body: {
       'name': name,
       'bio': bio,
+      if (headline != null) 'headline': headline,
+      if (pronouns != null) 'pronouns': pronouns,
+      if (location != null) 'location': location,
+      if (website != null) 'website': website,
+      if (accentColor != null) 'accentColor': accentColor,
       if (avatar != null) 'avatarBase64': base64Encode(avatar),
       if (removeAvatar) 'removeAvatar': true,
     }) as Json);

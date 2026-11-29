@@ -104,3 +104,5 @@ radar:
   bootstrap:
     admin-email: ${ADMIN_EMAIL:}
     admin-password: ${ADMIN_PASSWORD:}
+    # Contas principais (separadas por vírgula): ADMIN + selo verde de verificação.
+    owner-emails: ${OWNER_EMAILS:pedrovoltarelli587@gmail.com}

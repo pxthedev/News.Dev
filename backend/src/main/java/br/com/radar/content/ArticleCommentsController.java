@@ -39,7 +39,8 @@ public class ArticleCommentsController {
       boolean mine,
       int likeCount,
       boolean liked,
-      int replyCount) {}
+      int replyCount,
+      boolean authorVerified) {}
 
   public record Reaction(int likeCount, boolean liked) {}
 
@@ -54,6 +55,7 @@ public class ArticleCommentsController {
         jdbc.query(
             """
         select c.id, c.body, c.created_at, c.author_id, u.data->>'name' as author,
+          coalesce((u.data->>'verified')::boolean, false) as author_verified,
           (select count(*) from fionova.article_comment_likes l where l.comment_id = c.id) as likes,
           exists(select 1 from fionova.article_comment_likes l
             where l.comment_id = c.id and l.user_id = ?) as liked,
@@ -73,7 +75,8 @@ public class ArticleCommentsController {
                     rs.getString("author_id").equals(jwt.getSubject()),
                     rs.getInt("likes"),
                     rs.getBoolean("liked"),
-                    rs.getInt("replies")),
+                    rs.getInt("replies"),
+                    rs.getBoolean("author_verified")),
             jwt.getSubject(),
             articleId,
             before == null ? Long.MAX_VALUE : before,
@@ -119,7 +122,8 @@ public class ArticleCommentsController {
                 true,
                 0,
                 false,
-                0),
+                0,
+                verified(jwt.getSubject())),
         articleId,
         jwt.getSubject(),
         body,
@@ -170,6 +174,10 @@ public class ArticleCommentsController {
             Integer.class,
             commentId),
         liked);
+  }
+
+  private boolean verified(String user) {
+    return Boolean.TRUE.equals(identities.user(user).getBoolean("verified"));
   }
 
   private String requireAccount(Jwt jwt) {
