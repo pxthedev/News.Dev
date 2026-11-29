@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/repository.dart';
+import 'news_alerts.dart';
 import '../routes.dart';
 
 /// Pontes com o sistema operacional.
@@ -126,6 +127,23 @@ abstract class PushProvider {
 
   /// Token do aparelho pra mandar ao backend (null se ainda não tiver).
   Future<String?> token();
+}
+
+/// Notificações geradas no próprio celular (sem servidor de push): pede a
+/// permissão e liga a checagem de notícias novas em segundo plano. Não há
+/// token para registrar no backend.
+class NewsAlertsPushProvider extends PushProvider {
+  const NewsAlertsPushProvider();
+
+  @override
+  Future<bool> requestPermission() async {
+    final granted = await NewsAlerts.requestPermission();
+    if (granted) await NewsAlerts.enable();
+    return granted;
+  }
+
+  @override
+  Future<String?> token() async => null;
 }
 
 /// Enquanto o provedor não é escolhido: não pede nada e não registra token.

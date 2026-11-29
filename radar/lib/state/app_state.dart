@@ -9,6 +9,8 @@ import '../data/local_store.dart';
 import '../data/mock_data.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
+import '../services/news_alerts.dart';
+import '../services/platform_services.dart';
 import '../services/analytics.dart';
 import '../l10n/app_copy.dart';
 import '../utils/format.dart';
@@ -392,6 +394,20 @@ class AppState extends ChangeNotifier {
   void setPushGranted(bool v) {
     pushGranted = v;
     notifyListeners();
+  }
+
+  /// Chave "Notícias novas" do perfil: ligar pede a permissão do sistema e
+  /// inicia a checagem em segundo plano; desligar cancela.
+  Future<void> setNewsAlerts(bool on) async {
+    if (!on) {
+      await NewsAlerts.disable();
+      setPushGranted(false);
+      _schedulePersist();
+      return;
+    }
+    final granted = await PlatformServices.instance.requestPushPermission();
+    setPushGranted(granted);
+    _schedulePersist();
   }
 
   void completeOnboarding() {

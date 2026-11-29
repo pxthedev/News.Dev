@@ -10,6 +10,7 @@ import 'data/api/api_client.dart';
 import 'data/api/http_repository.dart';
 import 'data/local_store.dart';
 import 'data/repository.dart';
+import 'services/news_alerts.dart';
 import 'services/platform_services.dart';
 import 'services/supabase_bridge.dart';
 import 'state/app_state.dart';
@@ -57,4 +58,22 @@ Future<void> main() async {
   }
   state.refreshRemote();
   PlatformServices.instance.listenDeepLinks();
+  await _startNewsAlerts(state);
+}
+
+/// Notificações de notícias novas (checagem no próprio celular) e widgets.
+Future<void> _startNewsAlerts(AppState state) async {
+  if (!NewsAlerts.supported) return;
+  try {
+    PlatformServices.instance.push = const NewsAlertsPushProvider();
+    void open(String id) => PlatformServices.instance
+        .openDeepLink(Uri.parse('radar://materia/$id?source=push'));
+    await NewsAlerts.init(onOpen: open);
+    final launched = await NewsAlerts.launchArticleId();
+    if (launched != null) open(launched);
+    await NewsAlerts.saveTopics(state.topics.map((t) => t.slug));
+    await NewsAlerts.resume();
+  } on Object catch (e) {
+    debugPrint('[news-alerts] não foi possível iniciar: $e');
+  }
 }

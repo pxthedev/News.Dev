@@ -44,6 +44,19 @@
                 <data android:scheme="radar"/>
             </intent-filter>
         </activity>
+        <!-- Widgets da tela inicial (ver NewsWidgetProvider.kt) -->
+        <receiver android:name=".NewsWidgetSmall" android:exported="true" android:label="Última notícia">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/news_widget_small_info" />
+        </receiver>
+        <receiver android:name=".NewsWidgetMedium" android:exported="true" android:label="Últimas notícias">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/news_widget_medium_info" />
+        </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

@@ -10,6 +10,8 @@ import 'package:material_ui/material_ui.dart';
 import '../data/mock_repository.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
+import '../services/news_alerts.dart';
+import '../services/news_widgets.dart';
 import '../routes.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
@@ -112,6 +114,9 @@ class _HomeScreenState extends State<HomeScreen> {
         _loading = false;
         _loadedAt = startedAt;
       });
+      if (!res.offline && _filter == FeedFilter.forYou) {
+        unawaited(_syncOutside(state, res.items));
+      }
     } on RepoException catch (e) {
       final home = await homeFuture;
       if (!mounted) return;
@@ -121,6 +126,27 @@ class _HomeScreenState extends State<HomeScreen> {
         _loading = false;
       });
     }
+  }
+
+  /// O que já está no feed não vira notificação, e os widgets mostram as
+  /// mesmas manchetes do app.
+  Future<void> _syncOutside(AppState state, List<Article> items) async {
+    if (!NewsAlerts.supported) return;
+    await NewsAlerts.saveTopics(state.topics.map((t) => t.slug));
+    if (items.isEmpty) return;
+    await NewsAlerts.markSeen(
+        items.map((a) => a.publishedAt).reduce((a, b) => a.isAfter(b) ? a : b));
+    await NewsWidgets.update([
+      for (final a in items)
+        NewsItem(
+          id: a.id,
+          title: a.title,
+          synopsis: a.summary.isEmpty ? '' : a.summary.first,
+          publisher: a.sources.isEmpty ? a.kickerLabel : a.sources.first.name,
+          category: a.category.slug,
+          publishedAt: a.publishedAt,
+        ),
+    ]);
   }
 
   /// Sem conexão, mantém o topo que já estava na tela.

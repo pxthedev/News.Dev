@@ -71,6 +71,12 @@ jobs:
           SIGNING_IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | sed -nE 's/^[[:space:]]*[0-9]+\) ([A-F0-9]{40}) .*/\1/p' | head -n 1)
           if [[ -z "$SIGNING_IDENTITY" ]]; then echo 'O P12 não contém uma identidade de assinatura válida.'; exit 1; fi
           echo "IOS_SIGNING_IDENTITY=$SIGNING_IDENTITY" >> "$GITHUB_ENV"
+      - name: Adicionar widget da tela inicial ao projeto
+        working-directory: radar
+        run: |
+          gem install xcodeproj --no-document --user-install
+          export PATH="$(ruby -e 'puts Gem.user_dir')/bin:$PATH"
+          ruby ios/scripts/add_news_widget.rb
       - name: Gerar IPA
         working-directory: radar
         shell: bash
@@ -96,6 +102,12 @@ jobs:
                   'signingStyle':'manual','signingCertificate':os.environ['IOS_SIGNING_IDENTITY'],
                   'provisioningProfiles':{os.environ['IOS_BUNDLE_ID']:os.environ['IOS_PROFILE_UUID']}}
               Path(os.environ['RUNNER_TEMP'],'ExportOptions.plist').write_bytes(plistlib.dumps(options))
+          api_url=os.environ.get('API_URL','')
+          if api_url:
+              widget_path=Path('ios/NewsWidget/Info.plist')
+              widget=plistlib.loads(widget_path.read_bytes())
+              widget['RadarAPIURL']=api_url
+              widget_path.write_bytes(plistlib.dumps(widget,sort_keys=False))
           client_id=os.environ.get('GOOGLE_IOS_CLIENT_ID','')
           if client_id:
               if not client_id.endswith('.apps.googleusercontent.com'):

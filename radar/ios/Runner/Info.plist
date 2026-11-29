@@ -52,7 +52,15 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Escolha uma foto para seu perfil no news.dev.</string>
 	<key>UIBackgroundModes</key>
-	<array><string>remote-notification</string></array>
+	<array>
+		<string>fetch</string>
+		<string>remote-notification</string>
+	</array>
+	<!-- Checagem de notícias novas (workmanager / BGTaskScheduler) -->
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>app.radar.radar.newsCheck</string>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

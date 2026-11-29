@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="news_widget_small_description">A notícia mais recente dos seus tópicos</string>
+    <string name="news_widget_medium_description">As 3 notícias mais recentes dos seus tópicos</string>
+</resources>

@@ -106,6 +106,16 @@ class ProfileScreen extends StatelessWidget {
         _SettingsGroup(
           children: [
             _SettingRow(
+              icon: Icons.notifications_active_outlined,
+              color: RColors.radar,
+              label: 'Notícias novas',
+              onTap: () => state.setNewsAlerts(!state.pushGranted),
+              trailing: RToggle(
+                  value: state.pushGranted,
+                  label: 'Notícias novas',
+                  onChanged: state.setNewsAlerts),
+            ),
+            _SettingRow(
               icon: Icons.notification_important_outlined,
               color: RColors.urgent,
               label: 'Urgentes',
