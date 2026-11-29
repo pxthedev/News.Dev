@@ -283,10 +283,6 @@ class _ProfileHeader extends StatelessWidget {
                         const SizedBox(width: 6),
                         const VerifiedBadge(size: 20),
                       ],
-                      if (state.isAdmin) ...[
-                        const SizedBox(width: 6),
-                        const AdminPill(),
-                      ],
                     ],
                   ),
                   if (state.userHeadline.isNotEmpty) ...[

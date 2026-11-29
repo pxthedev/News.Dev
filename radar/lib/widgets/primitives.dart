@@ -873,16 +873,3 @@ class VerifiedBadge extends StatelessWidget {
   }
 }
 
-/// Pílula "ADM" das contas administradoras.
-class AdminPill extends StatelessWidget {
-  const AdminPill({super.key});
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-        label: context.tr('Administrador'),
-        child: const ExcludeSemantics(
-          child: TintPill('ADM',
-              icon: Icons.shield_outlined, color: RColors.radar),
-        ),
-      );
-}
