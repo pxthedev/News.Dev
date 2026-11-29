@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/tokens.dart';
+import '../widgets/liquid_glass.dart';
 import '../widgets/system.dart';
 import '../state/app_state.dart';
 import 'account_screen.dart';
@@ -40,7 +41,7 @@ class _RootShellState extends State<RootShell> {
           Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1120),
-              child: IndexedStack(
+              child: _TabSwitcher(
                 index: _index,
                 children: const [
                   HomeScreen(),
@@ -51,7 +52,10 @@ class _RootShellState extends State<RootShell> {
               ),
             ),
           ),
-          const Positioned(left: 0, right: 0, bottom: 0, child: BottomFade()),
+          // No iPhone o conteúdo passa por baixo da barra de vidro; nos outros
+          // sistemas um degradê esconde o conteúdo atrás da barra sólida.
+          if (!useLiquidGlass(context))
+            const Positioned(left: 0, right: 0, bottom: 0, child: BottomFade()),
           Positioned(
             left: RSpace.screen,
             right: RSpace.screen,
@@ -64,6 +68,118 @@ class _RootShellState extends State<RootShell> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Troca de abas com transição: a aba nova entra com fade e um leve deslize
+/// na direção escolhida, a anterior sai no sentido oposto. Cada aba continua
+/// montada (rolagem e estado preservados), como no IndexedStack.
+class _TabSwitcher extends StatefulWidget {
+  const _TabSwitcher({required this.index, required this.children});
+  final int index;
+  final List<Widget> children;
+
+  @override
+  State<_TabSwitcher> createState() => _TabSwitcherState();
+}
+
+class _TabSwitcherState extends State<_TabSwitcher>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 340),
+    value: 1,
+  )..addStatusListener((status) {
+      if (status == AnimationStatus.completed && mounted) {
+        setState(() => _previous = null);
+      }
+    });
+  int? _previous;
+  bool _forward = true;
+
+  @override
+  void didUpdateWidget(_TabSwitcher old) {
+    super.didUpdateWidget(old);
+    if (old.index == widget.index) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _previous = null;
+      _controller.value = 1;
+      return;
+    }
+    _previous = old.index;
+    _forward = widget.index > old.index;
+    _controller.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final direction = _forward ? 1.0 : -1.0;
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final t = Curves.easeOutCubic.transform(_controller.value);
+        final out =
+            Curves.easeIn.transform((_controller.value / 0.6).clamp(0.0, 1.0));
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            for (var i = 0; i < widget.children.length; i++)
+              _layer(
+                i,
+                current: i == widget.index,
+                leaving: i == _previous,
+                t: t,
+                out: out,
+                direction: direction,
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _layer(int i,
+      {required bool current,
+      required bool leaving,
+      required double t,
+      required double out,
+      required double direction}) {
+    final visible = current || leaving;
+    var opacity = 1.0, dx = 0.0, scale = 1.0;
+    if (current && _previous != null) {
+      opacity = t;
+      dx = direction * 28 * (1 - t);
+      scale = 0.985 + 0.015 * t;
+    } else if (leaving) {
+      opacity = 1 - out;
+      dx = -direction * 18 * t;
+      scale = 1 - 0.015 * t;
+    }
+    return Offstage(
+      offstage: !visible,
+      child: TickerMode(
+        enabled: visible,
+        child: IgnorePointer(
+          ignoring: !current,
+          child: Opacity(
+            opacity: opacity,
+            child: Transform(
+              alignment: Alignment.center,
+              transform: Matrix4.identity()
+                ..translateByDouble(dx, 0, 0, 1)
+                ..scaleByDouble(scale, scale, 1, 1),
+              child: KeyedSubtree(key: ValueKey(i), child: widget.children[i]),
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -5,6 +5,7 @@ import '../l10n/app_copy.dart';
 
 import '../theme/tokens.dart';
 import '../theme/brand.dart';
+import 'liquid_glass.dart';
 
 /// Base de toque: escala levemente ao pressionar (spring iOS) e expõe semântica de botão.
 class Pressable extends StatefulWidget {
@@ -335,11 +336,9 @@ class CircleButton extends StatelessWidget {
         width: RSize.minTap,
         height: RSize.minTap,
         child: Center(
-          child: Container(
-            width: size,
-            height: size,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            child: Stack(
+          child: _circle(
+            context,
+            Stack(
               alignment: Alignment.center,
               children: [
                 Icon(icon, size: 20, color: iconColor),
@@ -362,6 +361,29 @@ class CircleButton extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  /// No iPhone, o botão padrão é de vidro (Liquid Glass); botões com cor
+  /// própria continuam sólidos.
+  Widget _circle(BuildContext context, Widget child) {
+    if (color == RColors.bgCard && useLiquidGlass(context)) {
+      return SizedBox(
+        width: size,
+        height: size,
+        child: LiquidGlass(
+          borderRadius: BorderRadius.circular(size / 2),
+          blur: 14,
+          shadow: false,
+          child: child,
+        ),
+      );
+    }
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      child: child,
     );
   }
 }

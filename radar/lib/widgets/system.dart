@@ -8,6 +8,7 @@ import '../l10n/app_copy.dart';
 import '../routes.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
+import 'liquid_glass.dart';
 import 'primitives.dart';
 
 // ---------------------------------------------------------------------------
@@ -26,7 +27,8 @@ const radarTabs = [
   TabItem(Icons.person_outline, 'Perfil'),
 ];
 
-/// Pílula 353×64. A aba ativa vira pílula índigo com ícone e rótulo.
+/// Pílula 353×64. A aba ativa vira pílula com ícone e rótulo. No iPhone a
+/// barra é de vidro (Liquid Glass) e o conteúdo passa por baixo dela.
 class FloatingTabBar extends StatelessWidget {
   const FloatingTabBar({super.key, required this.index, required this.onTap});
   final int index;
@@ -34,6 +36,23 @@ class FloatingTabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final row = Row(
+      mainAxisAlignment: MainAxisAlignment.spaceAround,
+      children: [
+        for (var i = 0; i < radarTabs.length; i++)
+          _TabButton(
+              item: radarTabs[i], active: i == index, onTap: () => onTap(i)),
+      ],
+    );
+    if (useLiquidGlass(context)) {
+      return SizedBox(
+        height: RSize.tabBar,
+        child: LiquidGlass(
+          borderRadius: BorderRadius.circular(RRadius.pill),
+          child: Padding(padding: const EdgeInsets.all(8), child: row),
+        ),
+      );
+    }
     return Container(
       height: RSize.tabBar,
       padding: const EdgeInsets.all(8),
@@ -42,59 +61,89 @@ class FloatingTabBar extends StatelessWidget {
         borderRadius: BorderRadius.circular(RRadius.pill),
         border: Border.all(color: RColors.separator, width: 0.5),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          for (var i = 0; i < radarTabs.length; i++)
-            _TabButton(item: radarTabs[i], active: i == index, onTap: () => onTap(i)),
-        ],
-      ),
+      child: row,
     );
   }
 }
 
-class _TabButton extends StatelessWidget {
-  const _TabButton({required this.item, required this.active, required this.onTap});
+/// Mola leve: a pílula passa um pouco do tamanho final e acomoda, como um
+/// líquido.
+const _springy = Cubic(0.34, 1.32, 0.64, 1);
+
+class _TabButton extends StatefulWidget {
+  const _TabButton(
+      {required this.item, required this.active, required this.onTap});
   final TabItem item;
   final bool active;
   final VoidCallback onTap;
 
   @override
+  State<_TabButton> createState() => _TabButtonState();
+}
+
+class _TabButtonState extends State<_TabButton> {
+  bool _pressed = false;
+
+  void _press(bool value) {
+    if (_pressed != value) setState(() => _pressed = value);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    const curve = Curves.easeOutCubic;
-    const duration = Duration(milliseconds: 320);
+    const duration = Duration(milliseconds: 420);
+    final active = widget.active;
+    final item = widget.item;
     return Semantics(
       button: true,
       selected: active,
       label: context.tr(item.label),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onTap,
+        onTapDown: (_) => _press(true),
+        onTapUp: (_) => _press(false),
+        onTapCancel: () => _press(false),
+        onTap: widget.onTap,
         child: ExcludeSemantics(
-          child: AnimatedContainer(
-            duration: duration,
-            curve: curve,
-            height: 48,
-            padding: EdgeInsets.symmetric(horizontal: active ? 18 : 14),
-            decoration: BoxDecoration(
-              color: active ? RColors.radar : RColors.radar.withValues(alpha: 0),
-              borderRadius: BorderRadius.circular(RRadius.pill),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(item.icon, size: 22, color: active ? RColors.onRadar : RColors.textSecondary),
-                AnimatedSize(
-                  duration: duration,
-                  curve: curve,
-                  child: active
-                      ? Padding(
-                          padding: const EdgeInsets.only(left: 6),
-                          child: Text(context.tr(item.label), style: RText.headline.withColor(RColors.onRadar), maxLines: 1),
-                        )
-                      : const SizedBox.shrink(),
-                ),
-              ],
+          // Aperto: o botão encolhe e volta com mola ao soltar.
+          child: AnimatedScale(
+            scale: _pressed ? 0.88 : 1,
+            duration: Duration(milliseconds: _pressed ? 90 : 380),
+            curve: _pressed ? Curves.easeOut : _springy,
+            child: AnimatedContainer(
+              duration: duration,
+              curve: _springy,
+              height: 48,
+              padding: EdgeInsets.symmetric(horizontal: active ? 18 : 14),
+              decoration: BoxDecoration(
+                color:
+                    active ? RColors.radar : RColors.radar.withValues(alpha: 0),
+                borderRadius: BorderRadius.circular(RRadius.pill),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TweenAnimationBuilder<Color?>(
+                    tween: ColorTween(
+                        end: active ? RColors.onRadar : RColors.textSecondary),
+                    duration: const Duration(milliseconds: 220),
+                    builder: (_, color, __) =>
+                        Icon(item.icon, size: 22, color: color),
+                  ),
+                  AnimatedSize(
+                    duration: duration,
+                    curve: _springy,
+                    child: active
+                        ? Padding(
+                            padding: const EdgeInsets.only(left: 6),
+                            child: Text(context.tr(item.label),
+                                style:
+                                    RText.headline.withColor(RColors.onRadar),
+                                maxLines: 1),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -164,16 +213,24 @@ class NotificationCard extends StatelessWidget {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(title, style: RText.footnoteEmph, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          child: Text(title,
+                              style: RText.footnoteEmph,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis),
                         ),
                         if (time.isNotEmpty) ...[
                           const SizedBox(width: 8),
-                          Text(time, style: RText.caption1.withColor(RColors.textSecondary)),
+                          Text(time,
+                              style: RText.caption1
+                                  .withColor(RColors.textSecondary)),
                         ],
                       ],
                     ),
                     const SizedBox(height: 1),
-                    Text(body, style: RText.footnote, maxLines: maxBodyLines, overflow: TextOverflow.ellipsis),
+                    Text(body,
+                        style: RText.footnote,
+                        maxLines: maxBodyLines,
+                        overflow: TextOverflow.ellipsis),
                   ],
                 ),
               ),
@@ -205,7 +262,10 @@ class RToast extends StatelessWidget {
         decoration: BoxDecoration(
           color: RColors.bgElevated,
           borderRadius: BorderRadius.circular(RRadius.pill),
-          boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 20, offset: Offset(0, 8))],
+          boxShadow: const [
+            BoxShadow(
+                color: Color(0x66000000), blurRadius: 20, offset: Offset(0, 8))
+          ],
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -213,7 +273,8 @@ class RToast extends StatelessWidget {
             Container(
               width: 22,
               height: 22,
-              decoration: const BoxDecoration(color: RColors.radar, shape: BoxShape.circle),
+              decoration: const BoxDecoration(
+                  color: RColors.radar, shape: BoxShape.circle),
               child: const Icon(Icons.check, size: 15, color: RColors.onRadar),
             ),
             const SizedBox(width: 8),
@@ -224,7 +285,8 @@ class RToast extends StatelessWidget {
                 onTap: onAction,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Text(data.actionLabel!, style: RText.subheadline.withColor(RColors.radar)),
+                  child: Text(data.actionLabel!,
+                      style: RText.subheadline.withColor(RColors.radar)),
                 ),
               ),
             ],
@@ -236,7 +298,11 @@ class RToast extends StatelessWidget {
 }
 
 class UrgentBanner extends StatelessWidget {
-  const UrgentBanner({super.key, required this.article, required this.onOpen, required this.onDismiss});
+  const UrgentBanner(
+      {super.key,
+      required this.article,
+      required this.onOpen,
+      required this.onDismiss});
   final Article article;
   final VoidCallback onOpen;
   final VoidCallback onDismiss;
@@ -259,20 +325,32 @@ class UrgentBanner extends StatelessWidget {
               color: RColors.bgElevated,
               borderRadius: BorderRadius.circular(RRadius.cardLg),
               border: Border.all(color: RColors.urgent.withValues(alpha: 0.6)),
-              boxShadow: const [BoxShadow(color: Color(0x80000000), blurRadius: 24, offset: Offset(0, 10))],
+              boxShadow: const [
+                BoxShadow(
+                    color: Color(0x80000000),
+                    blurRadius: 24,
+                    offset: Offset(0, 10))
+              ],
             ),
             child: Row(
               children: [
-                const IconTile(icon: Icons.notification_important_outlined, color: RColors.urgent, size: 40),
+                const IconTile(
+                    icon: Icons.notification_important_outlined,
+                    color: RColors.urgent,
+                    size: 40),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(context.tr('URGENTE · AGORA'), style: RText.caption2.withColor(RColors.urgent)),
+                      Text(context.tr('URGENTE · AGORA'),
+                          style: RText.caption2.withColor(RColors.urgent)),
                       const SizedBox(height: 2),
-                      Text(article.title, style: RText.subheadlineEmph, maxLines: 2, overflow: TextOverflow.ellipsis),
+                      Text(article.title,
+                          style: RText.subheadlineEmph,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis),
                     ],
                   ),
                 ),
@@ -314,7 +392,9 @@ class OverlayHost extends StatelessWidget {
                 transitionBuilder: (child, anim) => FadeTransition(
                   opacity: anim,
                   child: SlideTransition(
-                    position: Tween<Offset>(begin: const Offset(0, 0.4), end: Offset.zero).animate(anim),
+                    position: Tween<Offset>(
+                            begin: const Offset(0, 0.4), end: Offset.zero)
+                        .animate(anim),
                     child: child,
                   ),
                 ),
@@ -344,7 +424,9 @@ class OverlayHost extends StatelessWidget {
                 switchInCurve: Curves.easeOutBack,
                 switchOutCurve: Curves.easeInCubic,
                 transitionBuilder: (child, anim) => SlideTransition(
-                  position: Tween<Offset>(begin: const Offset(0, -1.6), end: Offset.zero).animate(anim),
+                  position: Tween<Offset>(
+                          begin: const Offset(0, -1.6), end: Offset.zero)
+                      .animate(anim),
                   child: child,
                 ),
                 child: article == null
@@ -371,7 +453,8 @@ class OverlayHost extends StatelessWidget {
 // Sheet
 
 /// Sheet padrão: bg/card, cantos de 34, grabber, overlay preto de 60%.
-Future<T?> showRSheet<T>(BuildContext context, {required WidgetBuilder builder}) {
+Future<T?> showRSheet<T>(BuildContext context,
+    {required WidgetBuilder builder}) {
   return showModalBottomSheet<T>(
     context: context,
     useRootNavigator: true,
@@ -383,7 +466,8 @@ Future<T?> showRSheet<T>(BuildContext context, {required WidgetBuilder builder})
     builder: (ctx) => Container(
       decoration: const BoxDecoration(
         color: RColors.bgCard,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(RRadius.sheet)),
+        borderRadius:
+            BorderRadius.vertical(top: Radius.circular(RRadius.sheet)),
       ),
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 44),
       child: SingleChildScrollView(
