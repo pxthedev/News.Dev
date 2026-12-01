@@ -12,6 +12,7 @@ import '../state/app_state.dart';
 import '../theme/tokens.dart';
 import '../utils/format.dart';
 import '../widgets/primitives.dart';
+import '../widgets/news.dart' show CategoryArt, CoverImage;
 import '../l10n/app_copy.dart';
 import '../widgets/article_comments.dart';
 import 'full_article_screen.dart';
@@ -488,25 +489,17 @@ class _HeroImage extends StatelessWidget {
         child: SizedBox(
           height: 220,
           width: double.infinity,
-          child: article.imageUrl != null
-              ? Image.network(article.imageUrl!,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) =>
-                      Center(child: Icon(c.icon, size: 64, color: c.color)))
-              : DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Color.alphaBlend(
-                            c.color.withValues(alpha: 0.28), c.deep),
-                        RColors.bgBase
-                      ],
-                    ),
-                  ),
-                  child: Center(child: Icon(c.icon, size: 72, color: c.color)),
-                ),
+          // A foto, a segunda opção se ela falhar e, sem nenhuma, o ícone.
+          child: CoverImage(
+            urls: article.imageUrls,
+            // Decodifica na largura da tela, não no tamanho original da foto.
+            cacheWidth: (MediaQuery.sizeOf(context).width *
+                    MediaQuery.devicePixelRatioOf(context))
+                .round(),
+            loading: CategoryArt(category: c, fadeTo: RColors.bgBase),
+            fallback:
+                CategoryArt(category: c, iconSize: 72, fadeTo: RColors.bgBase),
+          ),
         ),
       ),
     );

@@ -312,6 +312,7 @@ class Article {
     required this.category,
     this.kicker,
     this.imageUrl,
+    this.imageFallbackUrl,
     required this.detectedAt,
     required this.publishedAt,
     required this.sources,
@@ -336,6 +337,9 @@ class Article {
   /// Rótulo editorial opcional no lugar da categoria (ex.: "Mercado").
   final String? kicker;
   final String? imageUrl;
+
+  /// Segunda opção de foto, para quando [imageUrl] não carregar.
+  final String? imageFallbackUrl;
   final DateTime detectedAt;
   final DateTime publishedAt;
   final List<Source> sources;
@@ -369,6 +373,13 @@ class Article {
 
   String get kickerLabel => kicker ?? category.label;
 
+  /// Fotos de capa na ordem em que o app tenta carregar.
+  List<String> get imageUrls => [
+        if (imageUrl != null) imageUrl!,
+        if (imageFallbackUrl != null && imageFallbackUrl != imageUrl)
+          imageFallbackUrl!,
+      ];
+
   /// "The Verge, Wired +6"
   String get sourcesLabel {
     final shown = sources.take(2).toList();
@@ -390,6 +401,7 @@ class Article {
         category: category,
         kicker: kicker,
         imageUrl: imageUrl,
+        imageFallbackUrl: imageFallbackUrl,
         detectedAt: detectedAt ?? this.detectedAt,
         publishedAt: publishedAt ?? this.publishedAt,
         sources: sources,
@@ -416,6 +428,7 @@ class Article {
         category: NewsCategory.fromSlug(j.str('category')),
         kicker: j.strOrNull('kicker'),
         imageUrl: j.strOrNull('imageUrl'),
+        imageFallbackUrl: j.strOrNull('imageFallbackUrl'),
         detectedAt: j.date('detectedAt'),
         publishedAt: j.date('publishedAt'),
         sources: j.objects('sources').map(Source.fromJson).toList(),
@@ -439,6 +452,7 @@ class Article {
         'category': category.slug,
         if (kicker != null) 'kicker': kicker,
         if (imageUrl != null) 'imageUrl': imageUrl,
+        if (imageFallbackUrl != null) 'imageFallbackUrl': imageFallbackUrl,
         'detectedAt': detectedAt.toUtc().toIso8601String(),
         'publishedAt': publishedAt.toUtc().toIso8601String(),
         'sources': [for (final s in sources) s.toJson()],

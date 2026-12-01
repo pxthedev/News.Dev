@@ -31,6 +31,7 @@ class NotificationPolicyTest {
         "chips",
         null,
         null,
+        null,
         now,
         now,
         List.of(new Source("Fonte", "https://example.com", null, null)),

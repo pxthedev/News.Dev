@@ -1,3 +1,7 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart' show listEquals;
+
 import '../l10n/app_copy.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -56,12 +60,13 @@ class CategoryMeta extends StatelessWidget {
   }
 }
 
-/// Miniatura: imagem real quando houver, senão gradiente da cor da categoria.
+/// Miniatura: a foto da matéria (ou a segunda opção, se a primeira falhar);
+/// sem nenhuma, o ícone da categoria.
 class Thumbnail extends StatelessWidget {
   const Thumbnail({
     super.key,
     required this.category,
-    this.imageUrl,
+    this.imageUrls = const [],
     this.width = RSize.thumb,
     this.height = RSize.thumb,
     this.radius = RRadius.thumb,
@@ -69,7 +74,9 @@ class Thumbnail extends StatelessWidget {
   });
 
   final NewsCategory category;
-  final String? imageUrl;
+
+  /// Fotos na ordem de tentativa (ver [Article.imageUrls]).
+  final List<String> imageUrls;
   final double width;
   final double height;
   final double radius;
@@ -77,28 +84,136 @@ class Thumbnail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final gradient = DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [category.color, category.deep],
-        ),
-      ),
-    );
+    // Fotos de veículo chegam com milhares de pixels; decodificar no tamanho da
+    // miniatura evita ocupar dezenas de MB de memória por imagem. O dobro do lado
+    // maior cobre fotos até 2:1 recortadas com BoxFit.cover sem perder nitidez.
+    final decodeWidth =
+        (math.max(width, height) * MediaQuery.devicePixelRatioOf(context) * 2)
+            .round();
     return ExcludeSemantics(
       child: ClipRRect(
         borderRadius: BorderRadius.circular(radius),
         child: SizedBox(
           width: width,
           height: height,
-          child: imageUrl == null
-              ? gradient
-              : Image.network(imageUrl!,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stack) => gradient),
+          child: CoverImage(
+            urls: imageUrls,
+            cacheWidth: decodeWidth,
+            loading: CategoryArt(category: category),
+            fallback: CategoryArt(
+                category: category, iconSize: math.min(width, height) * 0.4),
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// Foto de capa com plano B: tenta cada endereço de [urls] em ordem e, se
+/// nenhum carregar (fora do ar, formato que o celular não lê, foto grande
+/// demais para decodificar), fica no [fallback]. Enquanto a foto chega, mostra
+/// [loading] por baixo.
+class CoverImage extends StatefulWidget {
+  const CoverImage({
+    super.key,
+    required this.urls,
+    required this.cacheWidth,
+    required this.loading,
+    required this.fallback,
+  });
+
+  final List<String> urls;
+  final int cacheWidth;
+  final Widget loading;
+  final Widget fallback;
+
+  @override
+  State<CoverImage> createState() => _CoverImageState();
+}
+
+class _CoverImageState extends State<CoverImage> {
+  var _attempt = 0;
+
+  @override
+  void didUpdateWidget(CoverImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!listEquals(oldWidget.urls, widget.urls)) _attempt = 0;
+  }
+
+  /// O errorBuilder roda no meio do build: a troca de endereço fica para
+  /// depois do quadro.
+  void _failed(int attempt) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _attempt == attempt) setState(() => _attempt++);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_attempt >= widget.urls.length) return widget.fallback;
+    final attempt = _attempt;
+    final url = widget.urls[attempt];
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        widget.loading,
+        Image.network(
+          url,
+          key: ValueKey(url),
+          fit: BoxFit.cover,
+          cacheWidth: widget.cacheWidth,
+          frameBuilder: (context, child, frame, loadedSync) => loadedSync
+              ? child
+              : AnimatedOpacity(
+                  opacity: frame == null ? 0 : 1,
+                  duration: const Duration(milliseconds: 250),
+                  curve: Curves.easeOut,
+                  child: child),
+          errorBuilder: (context, error, stack) {
+            _failed(attempt);
+            return const SizedBox.shrink();
+          },
+        ),
+      ],
+    );
+  }
+}
+
+/// Arte da categoria para matéria sem foto ou cuja foto não carregou: o ícone
+/// da categoria sobre um degradê escuro, igual ao topo do leitor.
+class CategoryArt extends StatelessWidget {
+  const CategoryArt({
+    super.key,
+    required this.category,
+    this.iconSize,
+    this.fadeTo = RColors.bgElevated,
+  });
+
+  final NewsCategory category;
+
+  /// Sem tamanho, só o degradê: é o fundo enquanto a foto carrega.
+  final double? iconSize;
+  final Color fadeTo;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color.alphaBlend(
+                category.color.withValues(alpha: 0.28), category.deep),
+            fadeTo,
+          ],
+        ),
+      ),
+      child: iconSize == null
+          ? const SizedBox.expand()
+          : Center(
+              child: Icon(category.icon, size: iconSize, color: category.color),
+            ),
     );
   }
 }
@@ -155,7 +270,8 @@ class NewsRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 14),
-              Thumbnail(category: article.category, imageUrl: article.imageUrl),
+              Thumbnail(
+                  category: article.category, imageUrls: article.imageUrls),
             ],
           ),
         ),

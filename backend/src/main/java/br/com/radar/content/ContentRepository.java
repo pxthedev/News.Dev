@@ -108,6 +108,45 @@ public class ContentRepository {
         .toList();
   }
 
+  /**
+   * Matérias dos últimos dias que a busca de imagem de capa ainda não visitou, das mais novas para
+   * as mais antigas.
+   */
+  public List<Article> imageBacklog(int limit, Duration maxAge) {
+    return store
+        .query(
+            store
+                .collection("articles")
+                .whereEqualTo("imageCheckedAt", null)
+                .whereGreaterThan("publishedAt", time(Instant.now().minus(maxAge)))
+                .orderBy("publishedAt", Query.Direction.DESCENDING)
+                .limit(limit))
+        .stream()
+        .map(this::decode)
+        .toList();
+  }
+
+  /**
+   * Grava a imagem de capa achada e a segunda opção (sem trocar uma capa que já exista) e marca a
+   * matéria como vista.
+   */
+  public void fillImage(String id, String imageUrl, String fallbackUrl) {
+    var ref = store.doc("articles", id);
+    store.transaction(
+        tx -> {
+          var doc = await(tx.get(ref));
+          if (!doc.exists()) return null;
+          if (imageUrl != null && decode(doc).imageUrl() == null) {
+            var payload = json.read(doc.getString("payload"), ObjectNode.class);
+            payload.put("imageUrl", imageUrl);
+            if (fallbackUrl != null) payload.put("imageFallbackUrl", fallbackUrl);
+            tx.update(ref, "payload", json.write(payload));
+          }
+          tx.update(ref, "imageCheckedAt", time(Instant.now()));
+          return null;
+        });
+  }
+
   public List<Article> byIds(List<String> ids) {
     if (ids.size() > 100) throw ApiException.invalid("Busque até 100 matérias de cada vez.");
     if (ids.isEmpty()) return List.of();

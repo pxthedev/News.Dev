@@ -29,6 +29,8 @@ public final class ContentModels {
       @NotBlank @Pattern(regexp = CATEGORY) String category,
       @Size(max = 100) String kicker,
       @Size(max = 2048) String imageUrl,
+      // Segunda opção de foto, para o app tentar quando imageUrl não carregar.
+      @Size(max = 2048) String imageFallbackUrl,
       @NotNull Instant detectedAt,
       @NotNull Instant publishedAt,
       @NotNull @Size(min = 1, max = 30) List<@NotNull @Valid Source> sources,

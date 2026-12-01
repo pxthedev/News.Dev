@@ -214,7 +214,10 @@ public class GoogleNewsCollector {
         continue;
       }
       // A página serve de base para a sinopse; só vira corpo da matéria em host de texto aberto.
-      String page = fetcher.pageText(canonical);
+      // O Google News não manda foto: a miniatura é a og:image da mesma página.
+      var fetched = fetcher.page(canonical);
+      var cover = fetched.cover(List.of());
+      String page = fetched.text();
       String body =
           fullTextHosts.contains(link.getHost().toLowerCase(Locale.ROOT)) && openBody(page)
               ? page
@@ -236,7 +239,8 @@ public class GoogleNewsCollector {
               body,
               category,
               outlet,
-              null,
+              cover.url(),
+              cover.fallback(),
               now,
               published,
               List.of(new Source(outlet, canonical, null, null)),

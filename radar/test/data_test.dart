@@ -80,6 +80,28 @@ void main() {
       expect(b.toJson(), a.toJson());
     });
 
+    test('foto de capa vem com a segunda opção atrás', () {
+      expect(Article.fromJson(goArticle).imageUrls, isEmpty);
+      final a = Article.fromJson({
+        ...goArticle,
+        'imageUrl': 'https://img.example.com/leve.jpg',
+        'imageFallbackUrl': 'https://img.example.com/original.jpg',
+      });
+      expect(a.imageUrls, [
+        'https://img.example.com/leve.jpg',
+        'https://img.example.com/original.jpg',
+      ]);
+      final b = Article.fromJson(
+          jsonDecode(jsonEncode(a.toJson())) as Map<String, dynamic>);
+      expect(b.imageFallbackUrl, 'https://img.example.com/original.jpg');
+      final repeated = Article.fromJson({
+        ...goArticle,
+        'imageUrl': 'https://img.example.com/a.jpg',
+        'imageFallbackUrl': 'https://img.example.com/a.jpg',
+      });
+      expect(repeated.imageUrls, ['https://img.example.com/a.jpg']);
+    });
+
     test('todas as matérias mockadas sobrevivem à serialização', () {
       for (final a in buildMockArticles()) {
         final b = Article.fromJson(

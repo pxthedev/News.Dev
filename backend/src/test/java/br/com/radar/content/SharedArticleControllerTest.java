@@ -45,6 +45,7 @@ class SharedArticleControllerTest {
         "ia",
         null,
         null,
+        null,
         published,
         published,
         List.of(new ContentModels.Source("Veículo", "javascript:alert(1)", null, null)),

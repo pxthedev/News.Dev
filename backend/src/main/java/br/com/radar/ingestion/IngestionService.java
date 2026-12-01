@@ -190,6 +190,10 @@ public class IngestionService {
                 : excerpt.isBlank()
                     ? "A fonte publicou uma nova atualização. Acesse o conteúdo original."
                     : excerpt.substring(0, Math.min(excerpt.length(), 1000));
+        // Foto do próprio feed e, depois, a og:image da página (já em cache se a sinopse a leu). A
+        // página também traz a versão leve da foto: o feed do g1 aponta para o original de vários
+        // MB.
+        var cover = fetcher.page(canonical).cover(ArticleImages.fromEntry(entry, link));
         var article =
             new Article(
                 id,
@@ -207,7 +211,8 @@ public class IngestionService {
                 fullText,
                 category,
                 feed == null ? "Aguardando revisão" : source.getString("name"),
-                null,
+                cover.url(),
+                cover.fallback(),
                 now,
                 published,
                 List.of(

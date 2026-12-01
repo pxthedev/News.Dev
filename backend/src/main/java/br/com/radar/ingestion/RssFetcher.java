@@ -143,19 +143,61 @@ public class RssFetcher {
   }
 
   /**
+   * Texto corrido da página de uma matéria, as imagens de capa dela (og:image e equivalentes) e as
+   * versões leves das fotos que ela publica no srcset.
+   */
+  public record Page(String text, List<String> images, Map<String, String> lighter) {
+    static final Page NONE = new Page("", List.of(), Map.of());
+
+    /** Capa com as fotos do feed primeiro e as da página depois, trocadas pela versão leve. */
+    public ArticleImages.Cover cover(List<String> feed) {
+      return ArticleImages.cover(feed, images, lighter);
+    }
+  }
+
+  /** A sinopse e a imagem de capa leem a mesma página; o cache evita baixá-la duas vezes. */
+  private static final Duration PAGE_TTL = Duration.ofMinutes(10);
+
+  private record CachedPage(Page page, long at) {}
+
+  private final Map<String, CachedPage> pages =
+      Collections.synchronizedMap(
+          new LinkedHashMap<>(64, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<String, CachedPage> eldest) {
+              return size() > 64;
+            }
+          });
+
+  /**
    * Baixa a página da matéria e extrai os parágrafos do texto, só para servir de base ao resumo (o
    * texto não é guardado nem exibido). Aceita veículos brasileiros do catálogo ou hosts em
    * RSS_ALLOWED_HOSTS; retorna vazio em qualquer falha.
    */
   public String pageText(String url) {
+    return page(url).text();
+  }
+
+  /** Como {@link #pageText}, devolvendo também a imagem de capa da página. */
+  public Page page(String url) {
+    var cached = pages.get(url);
+    if (cached != null && System.nanoTime() - cached.at() < PAGE_TTL.toNanos())
+      return cached.page();
+    var page = fetchPage(url);
+    if (page != null) pages.put(url, new CachedPage(page, System.nanoTime()));
+    return page == null ? Page.NONE : page;
+  }
+
+  /** Página baixada e lida; null quando não foi possível baixar (não entra no cache). */
+  private Page fetchPage(String url) {
     try {
       URI uri = URI.create(url);
       String host = uri.getHost();
-      if (host == null) return "";
+      if (host == null) return null;
       boolean trusted =
           br.com.radar.content.BrazilianPublishers.contains(url)
               || allowed.contains(host.toLowerCase(Locale.ROOT));
-      if (!trusted) return "";
+      if (!trusted) return null;
       validate(url, host);
       var response =
           download(
@@ -167,7 +209,7 @@ public class RssFetcher {
                   .GET()
                   .build(),
               3_000_000);
-      if (response.status() != 200 || response.bytes() == null) return "";
+      if (response.status() != 200 || response.bytes() == null) return null;
       String charset =
           response
               .headers()
@@ -175,12 +217,16 @@ public class RssFetcher {
               .map(type -> type.replaceAll("(?i).*charset=([\\w-]+).*", "$1"))
               .filter(name -> !name.contains("/") && java.nio.charset.Charset.isSupported(name))
               .orElse("UTF-8");
-      return readableText(new String(response.bytes(), charset));
+      String html = new String(response.bytes(), charset);
+      return new Page(
+          readableText(html),
+          ArticleImages.fromPage(html, uri),
+          ArticleImages.lighterVersions(html, uri));
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
-      return "";
+      return null;
     } catch (Exception e) {
-      return "";
+      return null;
     }
   }
 

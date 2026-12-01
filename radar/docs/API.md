@@ -121,6 +121,7 @@ type Article struct {
 	Category       Category  `json:"category"`
 	Kicker         *string   `json:"kicker,omitempty"` // NOVO, opcional: rótulo editorial no lugar da categoria ("Mercado")
 	ImageURL       *string   `json:"imageUrl,omitempty"`
+	ImageFallbackURL *string `json:"imageFallbackUrl,omitempty"` // segunda opção de foto, que o app tenta se imageUrl não carregar
 	DetectedAt     time.Time `json:"detectedAt"`
 	PublishedAt    time.Time `json:"publishedAt"`
 	Sources        []Source  `json:"sources"`     // as 2–3 principais (o app mostra "The Verge, Wired +6")
