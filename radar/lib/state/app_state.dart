@@ -101,6 +101,9 @@ class AppState extends ChangeNotifier {
   // Salvos
   final List<String> savedIds = [];
   final Set<String> archivedIds = {};
+
+  /// Matérias cuja leitura o leitor confirmou (botão "Li esta notícia").
+  final Set<String> confirmedReads = {};
   final Map<String, double> readProgress = {};
 
   // Alertas e busca
@@ -256,6 +259,7 @@ class AppState extends ChangeNotifier {
         perDay: [0, 0, 0, 0, 0, 0, 0]);
     savedIds.clear();
     archivedIds.clear();
+    confirmedReads.clear();
     readProgress.clear();
     alerts.clear();
     followedEntities.clear();
@@ -358,6 +362,7 @@ class AppState extends ChangeNotifier {
         'pushGranted': pushGranted,
         'savedIds': savedIds,
         'archivedIds': archivedIds.toList(),
+        'confirmedReads': confirmedReads.toList(),
         'readProgress': readProgress,
         'recentSearches': [for (final r in recentSearches) r.toJson()],
         'communityJoined': communityJoined,
@@ -401,6 +406,11 @@ class AppState extends ChangeNotifier {
     archivedIds
       ..clear()
       ..addAll(j.list('archivedIds').cast<String>());
+    confirmedReads
+      ..clear()
+      ..addAll(j['confirmedReads'] is List
+          ? j.list('confirmedReads').cast<String>()
+          : const <String>[]);
     readProgress
       ..clear()
       ..addAll({
@@ -520,6 +530,53 @@ class AppState extends ChangeNotifier {
     archivedIds.remove(id);
     notifyListeners();
     _sync(() => repo.setSaved(id, saved: true, archived: false));
+  }
+
+  // ---- Leitura confirmada
+  bool isReadConfirmed(String id) => confirmedReads.contains(id);
+
+  /// Consulta o backend quando o aparelho ainda não sabe se a leitura foi
+  /// confirmada (ex.: confirmada em outro aparelho).
+  Future<void> refreshReadStatus(String id) async {
+    if (confirmedReads.contains(id)) return;
+    try {
+      if (await repo.readConfirmed(id) && !_disposed) {
+        confirmedReads.add(id);
+        _schedulePersist();
+        notifyListeners();
+      }
+    } on Object {
+      // Sem conexão: o botão continua disponível.
+    }
+  }
+
+  /// Confirma a leitura. Conta para a sequência de dias e os furos.
+  Future<ReadConfirmation> confirmRead(String id) async {
+    final result = await repo.confirmRead(id);
+    if (_disposed) return result;
+    final isNew = !result.alreadyRead && !confirmedReads.contains(id);
+    confirmedReads.add(id);
+    if (result.stats case final stats?) {
+      week = stats;
+    } else if (isNew) {
+      week = _withLocalRead(week, scoop: result.scoop);
+    }
+    _schedulePersist();
+    notifyListeners();
+    return result;
+  }
+
+  /// Sem backend (modo demonstração): soma a leitura de hoje localmente.
+  static WeeklyStats _withLocalRead(WeeklyStats w, {required bool scoop}) {
+    final today = DateTime.now().weekday - 1;
+    final perDay = [...w.perDay];
+    final firstToday = perDay[today] == 0;
+    perDay[today]++;
+    return WeeklyStats(
+        scoops: w.scoops + (scoop ? 1 : 0),
+        streakDays: w.streakDays + (firstToday ? 1 : 0),
+        avgLeadMinutes: w.avgLeadMinutes,
+        perDay: perDay);
   }
 
   /// Progresso de leitura (0 a 1) de uma matéria salva. Só sobe, nunca desce.

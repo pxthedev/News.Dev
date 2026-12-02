@@ -530,6 +530,23 @@ class WeeklyStats {
       };
 }
 
+/// Resposta de POST /v1/me/reads/{id}/confirm.
+class ReadConfirmation {
+  const ReadConfirmation(
+      {required this.alreadyRead, required this.scoop, this.stats});
+  final bool alreadyRead;
+
+  /// A matéria era um furo (o leitor soube antes da imprensa BR).
+  final bool scoop;
+  final WeeklyStats? stats;
+
+  factory ReadConfirmation.fromJson(Json j) => ReadConfirmation(
+        alreadyRead: j.boolean('alreadyRead'),
+        scoop: j.boolean('scoop'),
+        stats: j['stats'] is Map ? WeeklyStats.fromJson(j.obj('stats')) : null,
+      );
+}
+
 class AlertItem {
   AlertItem({
     required this.id,

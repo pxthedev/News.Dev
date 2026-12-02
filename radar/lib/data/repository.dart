@@ -45,7 +45,14 @@ abstract class RadarRepository {
     lastHome = null;
   }
 
-  Future<void> recordRead(String articleId) async {}
+  /// Leitor confirmou que leu a matéria. Só isso conta para sequência e furos.
+  /// Sem backend, o app calcula localmente (stats nulo).
+  Future<ReadConfirmation> confirmRead(String articleId) async =>
+      ReadConfirmation(
+          alreadyRead: false, scoop: byId(articleId)?.firstInBrazil ?? false);
+
+  /// Se a leitura dessa matéria já foi confirmada (em qualquer dia).
+  Future<bool> readConfirmed(String articleId) async => false;
 
   @protected
   T remember<T>(T value) {

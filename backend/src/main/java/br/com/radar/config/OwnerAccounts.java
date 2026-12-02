@@ -14,8 +14,8 @@ import org.springframework.stereotype.Component;
  * Contas principais do app (donos). Recebem papel ADMIN e o selo de verificação.
  *
  * <p>A promoção acontece ao iniciar a API (contas já existentes) e no login social, em que o
- * provedor (Google/Apple) confirma o email. Cadastro por senha não promove sozinho, porque o
- * email não é confirmado nesse fluxo.
+ * provedor (Google/Apple) confirma o email. Cadastro por senha não promove sozinho, porque o email
+ * não é confirmado nesse fluxo.
  */
 @Component
 public class OwnerAccounts implements ApplicationRunner {
@@ -27,8 +27,7 @@ public class OwnerAccounts implements ApplicationRunner {
       IdentityRepository identities, @Value("${radar.bootstrap.owner-emails:}") String emails) {
     this.identities = identities;
     var set = new LinkedHashSet<String>();
-    for (var e : emails.split(","))
-      if (e.contains("@")) set.add(AuthService.normalize(e.strip()));
+    for (var e : emails.split(",")) if (e.contains("@")) set.add(AuthService.normalize(e.strip()));
     this.emails = Set.copyOf(set);
   }
 

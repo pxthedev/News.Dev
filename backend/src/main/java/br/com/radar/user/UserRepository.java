@@ -261,17 +261,34 @@ public class UserRepository {
           tx.set(ref, data);
           return null;
         });
-    if (Boolean.TRUE.equals(p.archived()) || (p.progress() != null && p.progress() >= 1))
-      recordRead(user, article);
   }
 
   public void unsave(String user, String article) {
     await(collection(user, "saved").document(article).delete());
   }
 
-  public void recordRead(String user, String article) {
+  /**
+   * Leitura confirmada pelo leitor (botão "Li esta notícia"). Só ela conta para a sequência de dias
+   * e para os furos. Cada matéria conta uma única vez, no dia em que foi confirmada.
+   */
+  public Map<String, Object> confirmRead(String user, String article) {
     String day = LocalDate.now(ContentService.ZONE).toString();
-    store.transaction(
+    boolean alreadyRead = confirmed(user, article);
+    boolean[] scoopFlag = {false};
+    if (!alreadyRead) alreadyRead = !recordRead(user, article, day, scoopFlag);
+    var result = map("articleId", article, "alreadyRead", alreadyRead, "scoop", scoopFlag[0]);
+    result.put("stats", weekly(user));
+    return result;
+  }
+
+  public boolean confirmed(String user, String article) {
+    return !store
+        .query(collection(user, "reads").whereEqualTo("articleId", article).limit(1))
+        .isEmpty();
+  }
+
+  private boolean recordRead(String user, String article, String day, boolean[] scoopFlag) {
+    return store.transaction(
         tx -> {
           var a = await(tx.get(store.doc("articles", article)));
           require(a);
@@ -279,8 +296,9 @@ public class UserRepository {
           var old = await(tx.get(ref));
           var dayRef = collection(user, "readingDays").document(day);
           var daily = await(tx.get(dayRef));
-          if (old.exists()) return null;
+          if (old.exists()) return false;
           boolean scoop = Boolean.TRUE.equals(a.getBoolean("firstInBrazil"));
+          scoopFlag[0] = scoop;
           long lead = a.getLong("leadMinutes") == null ? 0 : a.getLong("leadMinutes");
           tx.create(
               ref, map("articleId", article, "day", day, "scoop", scoop, "leadMinutes", lead));
@@ -297,7 +315,7 @@ public class UserRepository {
           tx.set(
               store.doc("readerEvents", hash(user + "|" + article + "|" + day)),
               map("userId", user, "articleId", article, "day", day));
-          return null;
+          return true;
         });
   }
 

@@ -516,6 +516,29 @@ const _translations = <String, (String, String)>{
   'Remover foto': ('Remove photo', 'Eliminar foto'),
   'Sobre você': ('About you', 'Sobre ti'),
   'Perfil atualizado.': ('Profile updated.', 'Perfil actualizado.'),
+  'Li esta notícia': ('I read this story', 'Leí esta noticia'),
+  'Confirmando…': ('Confirming…', 'Confirmando…'),
+  'Leitura confirmada': ('Read confirmed', 'Lectura confirmada'),
+  'Confirme quando terminar de ler: conta para sua sequência e seus furos.': (
+    'Confirm when you finish reading: it counts toward your streak and scoops.',
+    'Confirma al terminar de leer: cuenta para tu racha y tus primicias.'
+  ),
+  'Leitura confirmada · +1 furo · {n} dias seguidos': (
+    'Read confirmed · +1 scoop · {n}-day streak',
+    'Lectura confirmada · +1 primicia · {n} días seguidos'
+  ),
+  'Leitura confirmada · {n} dias seguidos': (
+    'Read confirmed · {n}-day streak',
+    'Lectura confirmada · {n} días seguidos'
+  ),
+  'Você já tinha confirmado esta leitura.': (
+    'You had already confirmed this read.',
+    'Ya habías confirmado esta lectura.'
+  ),
+  'Não foi possível confirmar a leitura.': (
+    'Could not confirm the read.',
+    'No se pudo confirmar la lectura.'
+  ),
   'Informe um nome válido.': (
     'Enter a valid name.',
     'Introduce un nombre válido.'

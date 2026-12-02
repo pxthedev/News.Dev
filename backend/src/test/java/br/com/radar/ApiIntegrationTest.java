@@ -590,6 +590,24 @@ class ApiIntegrationTest {
         .andExpect(jsonPath("$.items[0].archived").value(true));
     mvc.perform(get("/v1/me/saved").header("Authorization", "Bearer " + other))
         .andExpect(jsonPath("$.items.length()").value(0));
+    // Arquivar não conta como leitura: só a confirmação do leitor.
+    mvc.perform(get("/v1/me/stats/weekly").header("Authorization", "Bearer " + user))
+        .andExpect(jsonPath("$.scoops").value(0))
+        .andExpect(jsonPath("$.streakDays").value(0));
+    mvc.perform(post("/v1/me/reads/saved").header("Authorization", "Bearer " + user))
+        .andExpect(status().isNoContent());
+    mvc.perform(get("/v1/me/reads/saved").header("Authorization", "Bearer " + user))
+        .andExpect(jsonPath("$.confirmed").value(false));
+    mvc.perform(post("/v1/me/reads/saved/confirm").header("Authorization", "Bearer " + user))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.alreadyRead").value(false))
+        .andExpect(jsonPath("$.scoop").value(true))
+        .andExpect(jsonPath("$.stats.scoops").value(1));
+    mvc.perform(post("/v1/me/reads/saved/confirm").header("Authorization", "Bearer " + user))
+        .andExpect(jsonPath("$.alreadyRead").value(true))
+        .andExpect(jsonPath("$.stats.scoops").value(1));
+    mvc.perform(get("/v1/me/reads/saved").header("Authorization", "Bearer " + user))
+        .andExpect(jsonPath("$.confirmed").value(true));
     mvc.perform(delete("/v1/me/saved/saved").header("Authorization", "Bearer " + other))
         .andExpect(status().isNoContent());
     mvc.perform(get("/v1/me/stats/weekly").header("Authorization", "Bearer " + user))

@@ -18,6 +18,7 @@ import '../widgets/article_comments.dart';
 import 'full_article_screen.dart';
 import '../services/article_text.dart';
 import '../widgets/hidden_article_reader.dart';
+import '../widgets/confirm_read_button.dart';
 
 /// 06 · Matéria
 class ArticleScreen extends StatefulWidget {
@@ -421,6 +422,8 @@ class _ArticleScreenState extends State<ArticleScreen> {
                       onResult: (p) => _onHiddenReader(hidden, p),
                     ),
                 ],
+                const SizedBox(height: 20),
+                ConfirmReadButton(articleId: article.id),
                 if (article.sources.isNotEmpty) ...[
                   const SizedBox(height: 16),
                   Text(context.tr('Fontes'), style: RText.headline),

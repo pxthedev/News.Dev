@@ -105,12 +105,29 @@ public class UserController {
     users.waitlist(jwt.getSubject());
   }
 
+  /**
+   * Rota antiga (leitura automática ao rolar até o fim). Não conta mais nada: só a confirmação do
+   * leitor vale para sequência e furos. Mantida para versões antigas do app não receberem erro.
+   */
   @PostMapping("/me/reads/{articleId}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   void readArticle(
       @AuthenticationPrincipal Jwt jwt,
+      @PathVariable @Pattern(regexp = "[a-z0-9-]{1,100}") String articleId) {}
+
+  @PostMapping("/me/reads/{articleId}/confirm")
+  Map<String, Object> confirmRead(
+      @AuthenticationPrincipal Jwt jwt,
       @PathVariable @Pattern(regexp = "[a-z0-9-]{1,100}") String articleId) {
-    users.recordRead(jwt.getSubject(), articleId);
+    return users.confirmRead(jwt.getSubject(), articleId);
+  }
+
+  @GetMapping("/me/reads/{articleId}")
+  Map<String, Object> readStatus(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable @Pattern(regexp = "[a-z0-9-]{1,100}") String articleId) {
+    return Map.of(
+        "articleId", articleId, "confirmed", users.confirmed(jwt.getSubject(), articleId));
   }
 
   @DeleteMapping("/me/push-tokens")

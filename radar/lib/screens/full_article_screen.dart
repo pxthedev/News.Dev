@@ -9,6 +9,7 @@ import '../sheets/community_sheet.dart';
 import '../sheets/rating_dialog.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
+import '../widgets/confirm_read_button.dart';
 
 class FullArticleScreen extends StatefulWidget {
   const FullArticleScreen({
@@ -64,7 +65,6 @@ class _FullArticleScreenState extends State<FullArticleScreen> {
     }
     if (_finished || position.extentAfter > 40) return;
     _finished = true;
-    state.repo.recordRead(id).catchError((Object _) {});
     Future.delayed(const Duration(milliseconds: 600), () {
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       if (state.shouldAskRating) {
@@ -137,6 +137,8 @@ class _FullArticleScreenState extends State<FullArticleScreen> {
                           style: RText.caption1),
                     ],
                   ),
+                const SizedBox(height: 24),
+                ConfirmReadButton(articleId: widget.articleId),
               ],
             ),
           ),
