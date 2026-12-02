@@ -1031,6 +1031,12 @@ class ApiIntegrationTest {
     entry.setContents(List.of(content));
     org.mockito.Mockito.when(rssFetcher.fetch("https://example.org/feed.xml"))
         .thenReturn(List.of(entry));
+    // O RssFetcher é um mock: sem isso, page() e pageText() devolvem null e quebram a sinopse e a
+    // capa durante a coleta.
+    org.mockito.Mockito.when(rssFetcher.page(org.mockito.ArgumentMatchers.anyString()))
+        .thenReturn(new br.com.radar.ingestion.RssFetcher.Page("", List.of(), Map.of()));
+    org.mockito.Mockito.when(rssFetcher.pageText(org.mockito.ArgumentMatchers.anyString()))
+        .thenReturn("");
     mvc.perform(
             put("/v1/admin/sources/test-feed")
                 .header("Authorization", "Bearer " + admin)
