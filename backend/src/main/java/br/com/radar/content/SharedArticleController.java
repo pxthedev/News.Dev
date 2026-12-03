@@ -83,7 +83,7 @@ public class SharedArticleController {
         <meta property="og:title" content="%2$s">
         <meta property="og:description" content="%3$s">
         <meta property="og:type" content="article">
-        <meta property="og:site_name" content="ZeroLag">
+        <meta property="og:site_name" content="NewsHertz">
         """
             .formatted(canonical, title, escape(synopsis));
     String content =
@@ -146,7 +146,7 @@ public class SharedArticleController {
             <!doctype html>
             <html lang="pt-BR"><head><meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1">
-            <title>%s · ZeroLag</title>%s
+            <title>%s · NewsHertz</title>%s
             <style>
             :root{color-scheme:dark;font:16px/1.65 system-ui,sans-serif;background:#101014;color:#f5f5f8}
             main{max-width:44rem;margin:auto;padding:2.5rem 1.25rem 4rem;overflow-wrap:anywhere}
@@ -155,7 +155,7 @@ public class SharedArticleController {
             .synopsis{padding:.4rem 1.1rem;background:#1c1c1e;border-radius:14px}
             .open{display:inline-block;border-radius:2rem;background:#d4ff3a;color:#0d1400;
             padding:.6rem 1.1rem;font-weight:700;text-decoration:none}li{margin:.35rem 0}
-            </style></head><body><main><div class="brand">ZeroLag</div>%s</main></body></html>
+            </style></head><body><main><div class="brand">NewsHertz</div>%s</main></body></html>
             """
                 .formatted(title, meta, content));
   }

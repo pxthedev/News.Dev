@@ -94,7 +94,7 @@ public class NotificationPlanner {
           plan(
               id,
               user.getId(),
-              "Seu resumo do ZeroLag",
+              "Seu resumo do NewsHertz",
               digest.stream().map(a -> a.title()).reduce((a, b) -> a + " • " + b).orElse(""),
               "radar://alertas",
               NotificationPolicy.nextAllowed(p, false, now),

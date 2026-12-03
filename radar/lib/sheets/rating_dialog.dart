@@ -59,7 +59,7 @@ class _RatingDialogState extends State<RatingDialog> {
                   children: [
                     const AppIcon(size: 64),
                     const SizedBox(height: 14),
-                    Semantics(header: true, child: Text(context.tr('Curtindo o ZeroLag?'), style: RText.headline)),
+                    Semantics(header: true, child: Text(context.tr('Curtindo o NewsHertz?'), style: RText.headline)),
                     const SizedBox(height: 6),
                     Text(
                       'Você soube de ${widget.scoops} furos antes de todo mundo esta semana. Conta pra gente na App Store?',

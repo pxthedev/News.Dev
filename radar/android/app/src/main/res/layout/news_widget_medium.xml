@@ -18,7 +18,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="ZeroLag"
+            android:text="NewsHertz"
             android:textColor="#D4FF3A"
             android:textSize="12sp"
             android:textStyle="bold" />

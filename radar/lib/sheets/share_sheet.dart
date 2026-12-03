@@ -133,7 +133,7 @@ class ShareCard extends StatelessWidget {
             children: [
               const AppIcon(size: 20),
               const SizedBox(width: 6),
-              Text('ZeroLag', style: RText.headline.withColor(dark)),
+              Text('NewsHertz', style: RText.headline.withColor(dark)),
               const Spacer(),
               if (article.firstInBrazil) const FirstBadge(),
             ],

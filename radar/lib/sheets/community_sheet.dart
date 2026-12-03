@@ -38,7 +38,7 @@ class CommunitySheet extends StatelessWidget {
         const SizedBox(height: 16),
         const TintPill('Em breve', icon: Icons.auto_awesome),
         const SizedBox(height: 12),
-        Semantics(header: true, child: Text(context.tr('Comunidade ZeroLag'), style: RText.title2, textAlign: TextAlign.center)),
+        Semantics(header: true, child: Text(context.tr('Comunidade NewsHertz'), style: RText.title2, textAlign: TextAlign.center)),
         const SizedBox(height: 8),
         Text(
           'Debata os furos com quem vive de tecnologia. Entre na lista e ganhe acesso antecipado.',

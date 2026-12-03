@@ -35,7 +35,7 @@ class HomeWidgetsPreview extends StatelessWidget {
                   children: [
                     const AppIcon(size: 16),
                     const SizedBox(width: 6),
-                    Text('ZeroLag', style: RText.subheadlineEmph.withColor(RColors.radar)),
+                    Text('NewsHertz', style: RText.subheadlineEmph.withColor(RColors.radar)),
                     const Spacer(),
                     Text('14 furos hoje', style: RText.caption1.withColor(RColors.textSecondary)),
                   ],
@@ -112,7 +112,7 @@ class HomeWidgetsPreview extends StatelessWidget {
                     crossAxisSpacing: 14,
                     childAspectRatio: 0.78,
                     children: const [
-                      _FakeApp(label: 'ZeroLag', radar: true),
+                      _FakeApp(label: 'NewsHertz', radar: true),
                       _FakeApp(label: 'Notas', color: Color(0xFF6B5A16)),
                       _FakeApp(label: 'Música', color: Color(0xFF7A2E22)),
                       _FakeApp(label: 'Fotos', color: Color(0xFF16466E)),

@@ -40,7 +40,7 @@ public class AdminBootstrap implements ApplicationRunner {
         UUID.randomUUID().toString(),
         AuthService.normalize(email),
         encoder.encode(password),
-        "Editor ZeroLag",
+        "Editor NewsHertz",
         "ADMIN",
         "other");
   }

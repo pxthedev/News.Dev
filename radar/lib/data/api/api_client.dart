@@ -271,7 +271,7 @@ class ApiClient {
       // corpo não é JSON
     }
     return status >= 500
-        ? 'O ZeroLag está instável agora. Tente de novo em instantes.'
+        ? 'O NewsHertz está instável agora. Tente de novo em instantes.'
         : 'Não deu certo. Tente de novo.';
   }
 }

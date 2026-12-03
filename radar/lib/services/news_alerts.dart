@@ -238,7 +238,7 @@ class NewsAlerts {
     if (rest > 0) {
       await _plugin.show(
         id: 1,
-        title: 'ZeroLag',
+        title: 'NewsHertz',
         body: rest == 1
             ? 'Mais 1 notícia nova nos seus tópicos'
             : 'Mais $rest notícias novas nos seus tópicos',
