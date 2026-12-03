@@ -11,6 +11,7 @@ import '../state/app_state.dart';
 import '../theme/tokens.dart';
 import '../widgets/primitives.dart';
 import 'onboarding/topics_screen.dart';
+import 'root_shell.dart';
 import '../widgets/sign_out_button.dart';
 
 enum _Mode { login, register, forgot, reset }
@@ -103,7 +104,9 @@ class _AccountScreenState extends State<AccountScreen> {
     await state.reloadIdentity();
     if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(builder: (_) => const TopicsScreen()),
+      MaterialPageRoute<void>(
+          builder: (_) =>
+              state.onboarded ? const RootShell() : const TopicsScreen()),
       (_) => false,
     );
   }

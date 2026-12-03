@@ -8,6 +8,7 @@ import 'package:app_links/app_links.dart';
 import 'app.dart';
 import 'routes.dart';
 import 'screens/onboarding/topics_screen.dart';
+import 'screens/root_shell.dart';
 import 'data/api/api_client.dart';
 import 'data/api/http_repository.dart';
 import 'data/local_store.dart';
@@ -59,7 +60,9 @@ Future<void> main() async {
       await (Repo.instance as HttpRepository).api.socialSignIn(token);
       await state.reloadIdentity();
       rootNavigatorKey.currentState?.pushAndRemoveUntil(
-          MaterialPageRoute<void>(builder: (_) => const TopicsScreen()),
+          MaterialPageRoute<void>(
+              builder: (_) =>
+                  state.onboarded ? const RootShell() : const TopicsScreen()),
           (_) => false);
     }
   } on Object {

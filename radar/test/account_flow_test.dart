@@ -12,6 +12,7 @@ import 'package:radar/data/local_store.dart';
 import 'package:radar/routes.dart';
 import 'package:radar/screens/account_screen.dart';
 import 'package:radar/screens/onboarding/topics_screen.dart';
+import 'package:radar/screens/root_shell.dart';
 import 'package:radar/state/app_state.dart';
 
 void main() {
@@ -70,7 +71,9 @@ void main() {
 
   for (final register in [false, true]) {
     testWidgets(
-        '${register ? 'cadastro' : 'login'} válido vai para interesses e não conclui onboarding',
+        register
+            ? 'cadastro novo vai para interesses e não conclui onboarding'
+            : 'login de conta com preferências salvas pula o onboarding',
         (tester) async {
       prepare(tester);
       final store = await LocalStore.open(vault: MemoryCredentialVault());
@@ -80,6 +83,15 @@ void main() {
           store: store,
           client: MockClient((request) async {
             calls.add(request.url.path);
+            // Conta nova ainda não tem preferências no servidor.
+            if (register && request.url.path == '/v1/me/prefs') {
+              return http.Response(
+                  jsonEncode({
+                    'error': {'message': 'Não encontrado.'}
+                  }),
+                  404,
+                  headers: {'content-type': 'application/json'});
+            }
             final body = request.url.path.startsWith('/v1/auth/')
                 ? {'token': 'access', 'refreshToken': 'refresh'}
                 : request.url.path == '/v1/me'
@@ -116,9 +128,15 @@ void main() {
       await tester.tap(submit);
       await tester.pumpAndSettle();
       expect(store.isAccount, isTrue);
-      expect(find.byType(TopicsScreen), findsOneWidget);
-      expect(find.text('O que te interessa?'), findsOneWidget);
-      expect(state.onboarded, isFalse);
+      if (register) {
+        expect(find.byType(TopicsScreen), findsOneWidget);
+        expect(find.text('O que te interessa?'), findsOneWidget);
+        expect(state.onboarded, isFalse);
+      } else {
+        expect(find.byType(TopicsScreen), findsNothing);
+        expect(find.byType(RootShell), findsOneWidget);
+        expect(state.onboarded, isTrue);
+      }
       expect(calls, contains(register ? '/v1/auth/upgrade' : '/v1/auth/login'));
       await clean(tester, state);
     });

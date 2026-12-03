@@ -293,6 +293,8 @@ class AppState extends ChangeNotifier {
     await _try(() async {
       final remotePrefs = await repo.prefs();
       if (remotePrefs != null) {
+        // Preferências salvas no servidor = onboarding já feito nesta conta.
+        if (isAccount) onboarded = true;
         topics
           ..clear()
           ..addAll(remotePrefs.topics);
