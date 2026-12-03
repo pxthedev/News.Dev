@@ -517,6 +517,10 @@ const _translations = <String, (String, String)>{
   'Sobre você': ('About you', 'Sobre ti'),
   'Perfil atualizado.': ('Profile updated.', 'Perfil actualizado.'),
   'Li esta notícia': ('I read this story', 'Leí esta noticia'),
+  'Sua sessão expirou. Entre novamente.': (
+    'Your session expired. Please sign in again.',
+    'Tu sesión expiró. Vuelve a iniciar sesión.'
+  ),
   'Confirmando…': ('Confirming…', 'Confirmando…'),
   'Leitura confirmada': ('Read confirmed', 'Lectura confirmada'),
   'Confirme quando terminar de ler: conta para sua sequência e seus furos.': (

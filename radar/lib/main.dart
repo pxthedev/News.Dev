@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
@@ -33,6 +35,14 @@ Future<void> main() async {
   }
 
   final state = AppState(repo: Repo.instance, store: store)..restore();
+  final repo = Repo.instance;
+  if (repo is HttpRepository) {
+    repo.api.onSessionExpired = () async {
+      state.handleSessionExpired();
+      // Sem await: a tela de login fica aberta até o leitor entrar de novo.
+      unawaited(Routes.resetToAccount());
+    };
+  }
   runApp(RadarApp(state: state));
 
   try {

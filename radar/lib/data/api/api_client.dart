@@ -30,6 +30,13 @@ class ApiClient {
   Future<void>? _authInFlight;
   Future<void>? _refreshInFlight;
 
+  /// Chamado quando a sessão de uma conta foi recusada pelo servidor (refresh
+  /// expirado ou revogado). O app limpa a sessão e leva o leitor ao login.
+  Future<void> Function()? onSessionExpired;
+
+  /// Mensagem mostrada quando a sessão da conta não pode mais ser renovada.
+  static const sessionExpiredMessage = 'Sua sessão expirou. Entre novamente.';
+
   /// Plataforma enviada no login anônimo e no registro do token de push.
   static String get platform => switch (defaultTargetPlatform) {
         TargetPlatform.iOS => 'ios',
@@ -100,20 +107,53 @@ class ApiClient {
     final refresh = store.refreshToken;
     if (refresh != null) {
       // Rede/5xx não apagam a sessão. Um refresh revogado também não troca a identidade silenciosamente.
-      final result = await _raw('POST', '/v1/auth/refresh',
-          body: {'refreshToken': refresh}, auth: false) as Json;
+      final Json result;
+      try {
+        result = await _raw('POST', '/v1/auth/refresh',
+            body: {'refreshToken': refresh}, auth: false) as Json;
+      } on RepoException catch (e) {
+        if (e.statusCode == 401 &&
+            store.isAccount &&
+            store.token == failedToken) {
+          await _expireAccount();
+        }
+        rethrow;
+      }
       if (store.token == failedToken) {
         await _saveTokens(result, account: store.isAccount);
       }
       return;
     }
     if (store.isAccount) {
-      throw const RepoException('Sua sessão expirou. Entre novamente.',
-          statusCode: 401);
+      await _expireAccount();
     }
     // Migração de instalações antigas que possuíam somente access token.
     await store.setToken(null);
     await _ensureToken();
+  }
+
+  /// Token da conta cuja expiração já foi avisada (evita avisos repetidos).
+  String? _expiryNotifiedFor;
+
+  /// A sessão guardada é de uma conta que o servidor já recusou: o leitor
+  /// precisa entrar de novo (ao entrar, o token muda e isto volta a false).
+  bool get sessionExpired =>
+      _expiryNotifiedFor != null && _expiryNotifiedFor == store.token;
+
+  /// A conta não tem mais sessão válida. As credenciais ficam guardadas (nada
+  /// vira anônimo em silêncio); o app só é avisado para levar o leitor ao
+  /// login, onde entrar de novo substitui a sessão.
+  Future<void> _expireAccount() async {
+    final token = store.token;
+    if (_expiryNotifiedFor != token) {
+      _expiryNotifiedFor = token;
+      try {
+        await onSessionExpired?.call();
+      } on Object catch (e) {
+        debugPrint('[api] falha ao tratar sessão expirada: $e');
+      }
+    }
+    throw const RepoException(sessionExpiredMessage, statusCode: 401);
   }
 
   Future<void> signIn(String email, String password) async {

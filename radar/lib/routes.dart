@@ -93,6 +93,13 @@ abstract final class Routes {
       _nav.pushNamed(list, arguments: ListArgs(title, articles));
   static Future<void> push(String name) => _nav.pushNamed(name);
 
+  /// Volta tudo para a tela de login (sessão expirada ou saída da conta).
+  static Future<void> resetToAccount() async {
+    final nav = rootNavigatorKey.currentState;
+    if (nav == null) return;
+    await nav.pushNamedAndRemoveUntil(account, (_) => false);
+  }
+
   /// Converte um deep link em rota. Ligue no pacote app_links:
   /// `AppLinks().uriLinkStream.listen(Routes.handleDeepLink);`
   static RouteSettings? fromUri(Uri uri) {

@@ -170,7 +170,9 @@ class _AccountScreenState extends State<AccountScreen> {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    final account = state.isAccount && widget.resetToken == null;
+    final account = state.isAccount &&
+        !(_api?.sessionExpired ?? false) &&
+        widget.resetToken == null;
     final title = account
         ? 'Sua conta'
         : switch (_mode) {

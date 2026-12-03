@@ -234,6 +234,13 @@ class AppState extends ChangeNotifier {
     await _cacheSavedArticles();
   }
 
+  /// A sessão da conta foi recusada pelo servidor: avisa o leitor. Os dados
+  /// ficam no aparelho até ele entrar de novo. Quem chama leva ao login.
+  void handleSessionExpired() {
+    if (_disposed) return;
+    showToast('Sua sessão expirou. Entre novamente.');
+  }
+
   /// Limpa dados privados antes de carregar outra identidade neste aparelho.
   Future<void> reloadIdentity({bool refresh = true}) async {
     _prefsTimer?.cancel();

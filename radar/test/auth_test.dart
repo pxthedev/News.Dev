@@ -172,4 +172,30 @@ void main() {
     expect(store.token, 'fresh-account');
     expect(store.isAccount, isTrue);
   });
+  test('conta com refresh recusado avisa o app uma vez e mantém credenciais',
+      () async {
+    final store = await LocalStore.open(vault: MemoryCredentialVault());
+    await store.setCredentials(
+        token: 'expired', refreshToken: 'revoked', isAccount: true);
+    var notified = 0;
+    final api = ApiClient(
+        baseUrl: 'https://example.com',
+        store: store,
+        client: MockClient((request) async => response({
+              'error': {
+                'code': 'unauthorized',
+                'message': 'Entre novamente para continuar.'
+              }
+            }, 401)))
+      ..onSessionExpired = () async => notified++;
+    await expectLater(
+        Future.wait([api.get('/v1/home'), api.get('/v1/feed')]),
+        throwsA(isA<RepoException>().having(
+            (e) => e.message, 'message', ApiClient.sessionExpiredMessage)));
+    expect(notified, 1);
+    expect(api.sessionExpired, isTrue);
+    // Nada vira anônimo em silêncio: o login substitui a sessão.
+    expect(store.token, 'expired');
+    expect(store.isAccount, isTrue);
+  });
 }
