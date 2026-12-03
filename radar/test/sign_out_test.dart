@@ -65,7 +65,7 @@ void main() {
         expect(state.savedIds, isEmpty);
         expect(state.userEmail, isNull);
         expect(find.byType(AccountScreen), findsOneWidget);
-        expect(find.text('Entrar no news.dev'), findsOneWidget);
+        expect(find.text('Entrar no ZeroLag'), findsOneWidget);
         expect(
             Navigator.of(tester.element(find.byType(AccountScreen))).canPop(),
             isFalse);

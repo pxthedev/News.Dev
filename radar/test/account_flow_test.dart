@@ -46,7 +46,7 @@ void main() {
     await tester.ensureVisible(find.text('Voltar para entrar'));
     await tester.tap(find.text('Voltar para entrar'));
     await tester.pumpAndSettle();
-    expect(find.text('Entrar no news.dev'), findsOneWidget);
+    expect(find.text('Entrar no ZeroLag'), findsOneWidget);
     expect(find.text('Confirmar senha'), findsNothing);
     expect(find.text('Continuar com Google'), findsOneWidget);
     await clean(tester, state);
@@ -61,7 +61,7 @@ void main() {
     expect(find.text('Começar'), findsOneWidget);
     rootNavigatorKey.currentState!.pushNamed(Routes.editTopics);
     await tester.pumpAndSettle();
-    expect(find.text('Entrar no news.dev'), findsOneWidget);
+    expect(find.text('Entrar no ZeroLag'), findsOneWidget);
     expect(find.text('Tópicos seguidos'), findsNothing);
     state.completeOnboarding();
     // O valor legado não concede acesso à conta.

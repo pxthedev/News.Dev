@@ -271,7 +271,7 @@ class ApiClient {
       // corpo não é JSON
     }
     return status >= 500
-        ? 'O news.dev está instável agora. Tente de novo em instantes.'
+        ? 'O ZeroLag está instável agora. Tente de novo em instantes.'
         : 'Não deu certo. Tente de novo.';
   }
 }

@@ -179,7 +179,7 @@ class _AccountScreenState extends State<AccountScreen> {
     final title = account
         ? 'Sua conta'
         : switch (_mode) {
-            _Mode.login => 'Entrar no news.dev',
+            _Mode.login => 'Entrar no ZeroLag',
             _Mode.register => 'Criar sua conta',
             _Mode.forgot => 'Recuperar senha',
             _Mode.reset => 'Criar nova senha'

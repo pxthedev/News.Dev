@@ -63,7 +63,7 @@ public class RecoveryService {
               tx,
               "reset-" + ref.getId(),
               u.getString("email"),
-              "Redefina sua senha do news.dev",
+              "Redefina sua senha do ZeroLag",
               "Use o link para criar uma nova senha. Ele expira em 30 minutos.\n\n"
                   + link
                   + "\n\nSe você não solicitou, ignore este email.");

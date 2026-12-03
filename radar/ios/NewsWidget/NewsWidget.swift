@@ -105,7 +105,7 @@ enum NewsAPI {
 struct NewsProvider: TimelineProvider {
   static let sample = [
     Headline(
-      id: "exemplo", title: "As notícias de tecnologia aparecem aqui", publisher: "news.dev",
+      id: "exemplo", title: "As notícias de tecnologia aparecem aqui", publisher: "ZeroLag",
       publishedAt: Date())
   ]
 
@@ -181,7 +181,7 @@ struct NewsWidgetView: View {
   }
 
   private var brand: some View {
-    Text("news.dev").font(.system(size: 12, weight: .bold)).foregroundColor(lime)
+    Text("ZeroLag").font(.system(size: 12, weight: .bold)).foregroundColor(lime)
   }
 
   private func small(_ headline: Headline) -> some View {

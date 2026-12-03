@@ -12,10 +12,10 @@ public class OpenApiConfig {
     return new OpenAPI()
         .info(
             new Info()
-                .title("news.dev API")
+                .title("ZeroLag API")
                 .version("v1")
                 .description(
-                    "API do news.dev (Supabase PostgreSQL). Autentique e use o campo token como Bearer. Rotas admin exigem ADMIN."))
+                    "API do ZeroLag (Supabase PostgreSQL). Autentique e use o campo token como Bearer. Rotas admin exigem ADMIN."))
         .components(
             new Components()
                 .addSecuritySchemes(

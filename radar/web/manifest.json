@@ -1,6 +1,6 @@
 {
-  "name": "news.dev",
-  "short_name": "news.dev",
+  "name": "ZeroLag",
+  "short_name": "ZeroLag",
   "start_url": ".",
   "display": "standalone",
   "background_color": "#000000",

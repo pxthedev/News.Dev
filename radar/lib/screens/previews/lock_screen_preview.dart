@@ -51,7 +51,7 @@ class LockScreenPreview extends StatelessWidget {
                             children: [
                               const AppIcon(size: 14),
                               const SizedBox(width: 4),
-                              Text('news.dev · 4 min', style: RText.caption2),
+                              Text('ZeroLag · 4 min', style: RText.caption2),
                             ],
                           ),
                           const SizedBox(height: 2),
@@ -87,7 +87,7 @@ class LockScreenPreview extends StatelessWidget {
               child: GlassBox(
                 radius: 20,
                 padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                child: Text('+ 6 notificações do news.dev', style: RText.footnote.withColor(RColors.textSecondary)),
+                child: Text('+ 6 notificações do ZeroLag', style: RText.footnote.withColor(RColors.textSecondary)),
               ),
             ),
             const SizedBox(height: 28),

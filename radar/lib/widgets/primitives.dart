@@ -417,7 +417,7 @@ class IconTile extends StatelessWidget {
   }
 }
 
-/// Marca news.dev.
+/// Marca ZeroLag.
 class AppIcon extends StatelessWidget {
   const AppIcon({super.key, this.size = 38});
   final double size;

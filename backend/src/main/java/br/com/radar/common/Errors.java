@@ -73,7 +73,6 @@ public class Errors {
   ResponseEntity<?> unexpected(Exception e) {
     LoggerFactory.getLogger(Errors.class).error("Falha ao processar requisição", e);
     return ResponseEntity.internalServerError()
-        .body(
-            body("internal_error", "O news.dev está instável agora. Tente de novo em instantes."));
+        .body(body("internal_error", "O ZeroLag está instável agora. Tente de novo em instantes."));
   }
 }

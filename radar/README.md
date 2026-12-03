@@ -1,4 +1,4 @@
-# news.dev · Flutter
+# ZeroLag · Flutter
 
 Aplicativo de notícias de tecnologia, com conta obrigatória antes de escolher
 interesses. Login/cadastro, senha mínima de 8 caracteres, Google via Supabase Auth,
