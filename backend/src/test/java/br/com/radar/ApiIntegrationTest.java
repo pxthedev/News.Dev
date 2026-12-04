@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.*;
       "radar.security.secret=integration-test-secret-at-least-32-bytes-long",
       "radar.bootstrap.admin-email=editor@radar.test",
       "radar.bootstrap.admin-password=Admin-test-password-2026",
+      "radar.admin.dashboard-emails=editor@radar.test",
       "radar.security.auth-requests-per-minute=1000",
       "spring.datasource.url=${TEST_DATABASE_URL:jdbc:postgresql://127.0.0.1:15432/fionova_test}",
       "spring.datasource.username=${TEST_DATABASE_USER:postgres}",
@@ -1297,6 +1298,26 @@ class ApiIntegrationTest {
     assertThat(entry.get("position").asLong()).isPositive();
     assertThat(entry.get("claimed").asBoolean()).isFalse();
     assertThat(entry.get("joinedAt").asText()).isNotBlank();
+
+    // O painel mora em outro site: login e rotas do painel aceitam outras origens; o resto não.
+    mvc.perform(
+            options("/v1/admin/metrics")
+                .header("Origin", "https://painel.example")
+                .header("Access-Control-Request-Method", "GET")
+                .header("Access-Control-Request-Headers", "authorization"))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Access-Control-Allow-Origin", "https://painel.example"));
+    mvc.perform(
+            options("/v1/auth/login")
+                .header("Origin", "https://painel.example")
+                .header("Access-Control-Request-Method", "POST")
+                .header("Access-Control-Request-Headers", "content-type"))
+        .andExpect(status().isOk());
+    mvc.perform(
+            options("/v1/feed")
+                .header("Origin", "https://painel.example")
+                .header("Access-Control-Request-Method", "GET"))
+        .andExpect(status().isForbidden());
   }
 
   @Test

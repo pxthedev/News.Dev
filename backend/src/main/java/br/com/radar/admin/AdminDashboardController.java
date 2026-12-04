@@ -1,15 +1,24 @@
 package br.com.radar.admin;
 
+import br.com.radar.auth.AuthService;
+import br.com.radar.auth.IdentityRepository;
+import br.com.radar.common.ApiException;
 import br.com.radar.waitlist.WaitlistService;
 import java.time.Instant;
 import java.util.*;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * Dados do painel de administração (/admin/): métricas do app e a lista de espera de fundadores. Só
- * contas ADMIN acessam; os emails da lista nunca saem por outra rota.
+ * Dados do painel de administração: métricas do app e a lista de espera de fundadores.
+ *
+ * <p>Além do papel ADMIN, a conta precisa estar em {@code radar.admin.dashboard-emails} (padrão: as
+ * contas principais). Os emails da lista de espera nunca saem por outra rota.
  */
 @RestController
 @RequestMapping("/v1/admin")
@@ -52,13 +61,33 @@ public class AdminDashboardController {
   private final JdbcTemplate jdbc;
   private final WaitlistService waitlist;
 
-  public AdminDashboardController(JdbcTemplate jdbc, WaitlistService waitlist) {
+  private final IdentityRepository identities;
+  private final Set<String> allowed;
+
+  public AdminDashboardController(
+      JdbcTemplate jdbc,
+      WaitlistService waitlist,
+      IdentityRepository identities,
+      @Value("${radar.admin.dashboard-emails:${radar.bootstrap.owner-emails:}}") String emails) {
     this.jdbc = jdbc;
     this.waitlist = waitlist;
+    this.identities = identities;
+    var set = new HashSet<String>();
+    for (var e : emails.split(",")) if (e.contains("@")) set.add(AuthService.normalize(e.strip()));
+    this.allowed = Set.copyOf(set);
+  }
+
+  /** Só as contas liberadas para o painel; outro ADMIN recebe 403. */
+  private void requireDashboard(Jwt jwt) {
+    String email = jwt == null ? null : identities.user(jwt.getSubject()).getString("email");
+    if (email == null || !allowed.contains(AuthService.normalize(email)))
+      throw new ApiException(
+          HttpStatus.FORBIDDEN, "forbidden", "Essa conta não tem acesso ao painel.");
   }
 
   @GetMapping("/metrics")
-  Metrics metrics() {
+  Metrics metrics(@AuthenticationPrincipal Jwt jwt) {
+    requireDashboard(jwt);
     var u =
         jdbc.queryForMap(
             """
@@ -145,7 +174,9 @@ public class AdminDashboardController {
 
   /** Lista de espera em ordem de inscrição. A posição define quem tem direito ao selo. */
   @GetMapping("/waitlist")
-  WaitlistPage waitlist(@RequestParam(required = false) String q) {
+  WaitlistPage waitlist(
+      @RequestParam(required = false) String q, @AuthenticationPrincipal Jwt jwt) {
+    requireDashboard(jwt);
     String filter = q == null ? "" : q.strip().toLowerCase(Locale.ROOT);
     var entries =
         jdbc.query(

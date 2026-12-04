@@ -142,7 +142,9 @@ public class SecurityConfig {
   }
 
   @Bean
-  CorsConfigurationSource cors(@Value("${radar.security.cors-origins}") String origins) {
+  CorsConfigurationSource cors(
+      @Value("${radar.security.cors-origins}") String origins,
+      @Value("${radar.admin.site-origins:*}") String adminOrigins) {
     var c = new CorsConfiguration();
     // O PWA em /app/ chama a API pelo endereço público; atrás do proxy da Discloud o Spring
     // não percebe que é a mesma origem, então ela entra sempre na lista.
@@ -155,6 +157,24 @@ public class SecurityConfig {
     c.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "Accept-Language"));
     c.setMaxAge(3600L);
     var source = new UrlBasedCorsConfigurationSource();
+    // O painel de administração mora em outro site (repositório próprio) e só usa token Bearer,
+    // sem cookies: login, sessão, /v1/me e as rotas do painel aceitam essas origens.
+    var admin = new CorsConfiguration(c);
+    admin.setAllowedOrigins(null);
+    admin.setAllowedOriginPatterns(
+        Arrays.stream(adminOrigins.split(","))
+            .map(String::trim)
+            .filter(o -> !o.isEmpty())
+            .toList());
+    admin.setAllowCredentials(false);
+    for (var path :
+        List.of(
+            "/v1/admin/metrics",
+            "/v1/admin/waitlist",
+            "/v1/auth/login",
+            "/v1/auth/refresh",
+            "/v1/auth/logout",
+            "/v1/me")) source.registerCorsConfiguration(path, admin);
     source.registerCorsConfiguration("/**", c);
     return source;
   }
