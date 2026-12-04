@@ -1258,6 +1258,57 @@ class ApiIntegrationTest {
   }
 
   @Test
+  void adminDashboardShowsMetricsAndWaitlistOnlyToAdmins() throws Exception {
+    String email = "fila-" + UUID.randomUUID().toString().substring(0, 8) + "@radar.test";
+    postJson("/v1/waitlist", Map.of("email", email), 201);
+
+    mvc.perform(get("/v1/admin/metrics")).andExpect(status().isUnauthorized());
+    mvc.perform(get("/v1/admin/metrics").header("Authorization", "Bearer " + user))
+        .andExpect(status().isForbidden());
+    mvc.perform(get("/v1/admin/waitlist").header("Authorization", "Bearer " + user))
+        .andExpect(status().isForbidden());
+
+    var metrics =
+        json.readTree(
+            mvc.perform(get("/v1/admin/metrics").header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(metrics.at("/users/total").asLong()).isGreaterThanOrEqualTo(2);
+    assertThat(metrics.at("/users/admins").asLong()).isGreaterThanOrEqualTo(1);
+    assertThat(metrics.at("/articles/total").isNumber()).isTrue();
+    assertThat(metrics.at("/waitlist/taken").asLong()).isGreaterThanOrEqualTo(1);
+    assertThat(metrics.at("/users/platforms").isArray()).isTrue();
+
+    var page =
+        json.readTree(
+            mvc.perform(
+                    get("/v1/admin/waitlist")
+                        .param("q", email.substring(0, 13))
+                        .header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(page.get("entries")).hasSize(1);
+    var entry = page.get("entries").get(0);
+    assertThat(entry.get("email").asText()).isEqualTo(email);
+    assertThat(entry.get("position").asLong()).isPositive();
+    assertThat(entry.get("claimed").asBoolean()).isFalse();
+    assertThat(entry.get("joinedAt").asText()).isNotBlank();
+
+    mvc.perform(get("/admin")).andExpect(status().is3xxRedirection());
+    mvc.perform(get("/admin/")).andExpect(forwardedUrl("/admin/index.html"));
+    mvc.perform(get("/admin/index.html"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("NewsHertz Admin")));
+    mvc.perform(get("/admin/config.json"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.supabaseUrl").exists());
+  }
+
+  @Test
   void webAppIsServedUnderAppWithoutSignIn() throws Exception {
     var dir = java.nio.file.Path.of("target/test-web");
     java.nio.file.Files.createDirectories(dir);

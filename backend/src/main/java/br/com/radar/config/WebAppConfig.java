@@ -28,11 +28,18 @@ public class WebAppConfig implements WebMvcConfigurer {
         .addResourceHandler("/app/**")
         .addResourceLocations("file:" + dir)
         .setCacheControl(CacheControl.noCache());
+    // Painel de administração (página estática dentro do jar; os dados exigem conta ADMIN).
+    registry
+        .addResourceHandler("/admin/**")
+        .addResourceLocations("classpath:/admin-site/")
+        .setCacheControl(CacheControl.noCache());
   }
 
   @Override
   public void addViewControllers(ViewControllerRegistry registry) {
     registry.addViewController("/app/").setViewName("forward:/app/index.html");
     registry.addRedirectViewController("/app", "/app/");
+    registry.addViewController("/admin/").setViewName("forward:/admin/index.html");
+    registry.addRedirectViewController("/admin", "/admin/");
   }
 }

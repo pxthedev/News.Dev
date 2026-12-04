@@ -91,6 +91,8 @@ public class SecurityConfig {
                         "/m/*",
                         "/app",
                         "/app/**",
+                        "/admin",
+                        "/admin/**",
                         "/.well-known/assetlinks.json",
                         "/v1/waitlist")
                     .permitAll()
