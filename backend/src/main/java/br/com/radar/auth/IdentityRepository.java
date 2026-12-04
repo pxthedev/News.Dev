@@ -131,22 +131,45 @@ public class IdentityRepository {
     await(store.doc("sessions", id).update("revoked", true));
   }
 
-  public DocumentSnapshot consumeRefresh(
-      String token, String nextId, String nextHash, Instant expiry) {
+  /** Usuário e sessão resultantes de uma troca de refresh token. */
+  public record Refreshed(DocumentSnapshot user, String sessionId) {}
+
+  /**
+   * Gira a sessão do refresh token. Se o token já foi girado depois de [reuseSince] e o sucessor
+   * (mesmo hash) segue ativo, devolve o sucessor: a troca repetida é idempotente.
+   */
+  public Refreshed consumeRefresh(
+      String token, String nextId, String nextHash, Instant expiry, Instant reuseSince) {
     return store.transaction(
         tx -> {
           var index = await(tx.get(store.doc("refreshTokens", hash(token))));
           if (!index.exists()) throw ApiException.unauthorized();
           var ref = store.doc("sessions", index.getString("sessionId"));
           var session = await(tx.get(ref));
-          if (!session.exists()
-              || Boolean.TRUE.equals(session.getBoolean("revoked"))
-              || !instant(session.getInstant("expiresAt")).isAfter(Instant.now()))
-            throw ApiException.unauthorized();
+          if (!session.exists()) throw ApiException.unauthorized();
           var user = await(tx.get(userRef(session.getString("userId"))));
           if (!user.exists() || version(user) != version(session))
             throw ApiException.unauthorized();
-          tx.update(ref, "revoked", true);
+          if (Boolean.TRUE.equals(session.getBoolean("revoked"))) {
+            var rotatedTo = session.getString("rotatedTo");
+            var rotatedAt = session.getString("rotatedAt");
+            if (rotatedTo == null
+                || rotatedAt == null
+                || Instant.parse(rotatedAt).isBefore(reuseSince)) throw ApiException.unauthorized();
+            var next = await(tx.get(store.doc("sessions", rotatedTo)));
+            if (!next.exists()
+                || Boolean.TRUE.equals(next.getBoolean("revoked"))
+                || !nextHash.equals(next.getString("refreshHash"))
+                || version(next) != version(user)
+                || !instant(next.getInstant("expiresAt")).isAfter(Instant.now()))
+              throw ApiException.unauthorized();
+            return new Refreshed(user, rotatedTo);
+          }
+          if (!instant(session.getInstant("expiresAt")).isAfter(Instant.now()))
+            throw ApiException.unauthorized();
+          tx.update(
+              ref,
+              map("revoked", true, "rotatedTo", nextId, "rotatedAt", Instant.now().toString()));
           tx.create(
               store.doc("sessions", nextId),
               map(
@@ -161,7 +184,7 @@ public class IdentityRepository {
                   "authVersion",
                   version(user)));
           tx.create(store.doc("refreshTokens", nextHash), Map.of("sessionId", nextId));
-          return user;
+          return new Refreshed(user, nextId);
         });
   }
 

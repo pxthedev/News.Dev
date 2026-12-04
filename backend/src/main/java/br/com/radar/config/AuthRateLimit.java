@@ -38,8 +38,8 @@ public class AuthRateLimit extends OncePerRequestFilter {
       HttpServletRequest req, HttpServletResponse res, FilterChain chain)
       throws ServletException, IOException {
     long minute = System.currentTimeMillis() / 60000;
-    if (windows.size() > 10000) windows.entrySet().removeIf(e -> e.getValue().minute() < minute);
-    if (windows.size() > 10000 && !windows.containsKey(req.getRemoteAddr())) {
+    if (windows.size() > 50000) windows.entrySet().removeIf(e -> e.getValue().minute() < minute);
+    if (windows.size() > 50000 && !windows.containsKey(req.getRemoteAddr())) {
       reject(res);
       return;
     }

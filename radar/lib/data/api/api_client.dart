@@ -173,11 +173,25 @@ class ApiClient {
   }
 
   Future<void> signUp(String name, String email, String password) async {
-    final result = await post('/v1/auth/upgrade', body: {
+    final body = {
       'name': name.trim(),
       'email': email.trim(),
       'password': password
-    }) as Json;
+    };
+    // Cadastro converte a sessão anônima. Uma sessão de conta guardada (por
+    // exemplo, expirada) não serve de base: começa de uma anônima nova.
+    if (store.isAccount) await store.setToken(null);
+    Json result;
+    try {
+      result = await post('/v1/auth/upgrade', body: body) as Json;
+    } on RepoException catch (e) {
+      if (e.statusCode != 401) rethrow;
+      // A sessão guardada expirou: a conta nova nasce de uma sessão anônima limpa,
+      // em vez de mostrar "sessão expirou" para quem só quer se cadastrar.
+      await store.setToken(null);
+      await _ensureToken();
+      result = await _raw('POST', '/v1/auth/upgrade', body: body) as Json;
+    }
     await _saveTokens(result, account: true);
   }
 

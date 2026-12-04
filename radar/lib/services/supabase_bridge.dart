@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -92,13 +93,32 @@ class SupabaseBridge {
         completer.completeError(error);
       }
     });
+    // Se a pessoa voltar ao app sem concluir (fechou o navegador), não fica
+    // carregando para sempre: dá alguns segundos para o retorno do login chegar.
+    Timer? giveUp;
+    final lifecycle = kIsWeb
+        ? null
+        : AppLifecycleListener(onResume: () {
+            giveUp?.cancel();
+            giveUp = Timer(const Duration(seconds: 10), () {
+              if (!completer.isCompleted) {
+                completer.completeError(const RepoException(
+                    'O login não foi concluído. Tente novamente.'));
+              }
+            });
+          });
     try {
       final launched = await auth.signInWithOAuth(
         apple ? OAuthProvider.apple : OAuthProvider.google,
         // Na web, volta para o endereço onde o app está (ex.: /app/ na Discloud).
-        redirectTo: kIsWeb
-            ? Uri.base.origin + Uri.base.path
-            : 'radar://auth-callback',
+        redirectTo:
+            kIsWeb ? Uri.base.origin + Uri.base.path : 'radar://auth-callback',
+        // No iOS a aba embutida (SFSafariViewController) não segue o retorno
+        // para radar:// e fica carregando para sempre: usa o Safari.
+        authScreenLaunchMode:
+            !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
+                ? LaunchMode.externalApplication
+                : LaunchMode.platformDefault,
       );
       if (!launched) {
         throw const RepoException('Não foi possível abrir o login.');
@@ -107,6 +127,8 @@ class SupabaseBridge {
           onTimeout: () => throw const RepoException(
               'O login não foi concluído. Tente novamente.'));
     } finally {
+      giveUp?.cancel();
+      lifecycle?.dispose();
       await subscription.cancel();
     }
   }
