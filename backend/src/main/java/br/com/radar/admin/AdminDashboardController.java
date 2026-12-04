@@ -18,7 +18,8 @@ import org.springframework.web.bind.annotation.*;
  * Dados do painel de administração: métricas do app e a lista de espera de fundadores.
  *
  * <p>Além do papel ADMIN, a conta precisa estar em {@code radar.admin.dashboard-emails} (padrão: as
- * contas principais). Os emails da lista de espera nunca saem por outra rota.
+ * contas principais). Os emails da lista de espera nunca saem por outra rota. Usuários contam só
+ * contas com email: o registro provisório que o app cria antes do login fica de fora.
  */
 @RestController
 @RequestMapping("/v1/admin")
@@ -28,8 +29,6 @@ public class AdminDashboardController {
 
   public record Users(
       long total,
-      long accounts,
-      long anonymous,
       long admins,
       long founders,
       long new24h,
@@ -92,33 +91,34 @@ public class AdminDashboardController {
         jdbc.queryForMap(
             """
         select count(*) as total,
-          count(*) filter (where data->>'email' is not null) as accounts,
-          count(*) filter (where data->>'email' is null) as anonymous,
           count(*) filter (where data->>'role' = 'ADMIN') as admins,
           count(*) filter (where data->>'founder' = 'true') as founders,
           count(*) filter (where created_at > now() - interval '24 hours') as new24h,
           count(*) filter (where created_at > now() - interval '7 days') as new7d
         from fionova.users
-        where owner_id = '' and coalesce(data->>'deleted', 'false') <> 'true'
+        where owner_id = '' and data->>'email' is not null
+          and coalesce(data->>'deleted', 'false') <> 'true'
         """);
     // Sessões nascem no login e a cada renovação (acesso dura 1 h): bom indicador de uso.
     var active =
         jdbc.queryForMap(
             """
         select
-          count(distinct data->>'userId') filter (where created_at > now() - interval '24 hours')
-            as d1,
-          count(distinct data->>'userId') filter (where created_at > now() - interval '7 days')
-            as d7
-        from fionova.sessions
-        where owner_id = '' and created_at > now() - interval '7 days'
+          count(distinct s.data->>'userId')
+            filter (where s.created_at > now() - interval '24 hours') as d1,
+          count(distinct s.data->>'userId') as d7
+        from fionova.sessions s
+        join fionova.users u on u.owner_id = '' and u.id = s.data->>'userId'
+        where s.owner_id = '' and s.created_at > now() - interval '7 days'
+          and u.data->>'email' is not null
         """);
     var platforms =
         counts(
             """
         select coalesce(data->>'platform', 'other') as name, count(*) as count
         from fionova.users
-        where owner_id = '' and coalesce(data->>'deleted', 'false') <> 'true'
+        where owner_id = '' and data->>'email' is not null
+          and coalesce(data->>'deleted', 'false') <> 'true'
         group by 1 order by 2 desc
         """);
     var a =
@@ -155,8 +155,6 @@ public class AdminDashboardController {
         Instant.now(),
         new Users(
             number(u.get("total")),
-            number(u.get("accounts")),
-            number(u.get("anonymous")),
             number(u.get("admins")),
             number(u.get("founders")),
             number(u.get("new24h")),

@@ -1303,6 +1303,19 @@ class ApiIntegrationTest {
     assertThat(metrics.at("/articles/total").isNumber()).isTrue();
     assertThat(metrics.at("/waitlist/taken").asLong()).isGreaterThanOrEqualTo(1);
     assertThat(metrics.at("/users/platforms").isArray()).isTrue();
+    assertThat(metrics.at("/users").has("anonymous")).isFalse();
+
+    // Aparelhos sem login (usuário provisório) não entram na contagem do painel.
+    anonymous();
+    var after =
+        json.readTree(
+            mvc.perform(get("/v1/admin/metrics").header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(after.at("/users/total").asLong()).isEqualTo(metrics.at("/users/total").asLong());
+    assertThat(after.at("/users/new24h").asLong()).isEqualTo(metrics.at("/users/new24h").asLong());
 
     var page =
         json.readTree(
