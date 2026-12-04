@@ -173,6 +173,11 @@ class RTextField extends StatefulWidget {
     this.trailing,
     this.color = RColors.bgCard,
     this.onSubmitted,
+    this.textCapitalization = TextCapitalization.sentences,
+    this.keyboardType,
+    this.autocorrect = true,
+    this.hasError = false,
+    this.counterWhenLeft = 100,
   });
 
   final TextEditingController controller;
@@ -185,6 +190,15 @@ class RTextField extends StatefulWidget {
   final Widget? trailing;
   final Color color;
   final VoidCallback? onSubmitted;
+  final TextCapitalization textCapitalization;
+  final TextInputType? keyboardType;
+  final bool autocorrect;
+
+  /// Borda vermelha, para um campo que não passou na validação.
+  final bool hasError;
+
+  /// O contador aparece quando faltam esta quantidade de caracteres ou menos.
+  final int counterWhenLeft;
 
   @override
   State<RTextField> createState() => _RTextFieldState();
@@ -225,9 +239,11 @@ class _RTextFieldState extends State<RTextField> {
             color: widget.color,
             borderRadius: BorderRadius.circular(RRadius.field),
             border: Border.all(
-              color: focused
-                  ? RColors.tint(RColors.radar, 0.7)
-                  : RColors.tint(RColors.separator, 0),
+              color: widget.hasError
+                  ? RColors.urgent
+                  : focused
+                      ? RColors.tint(RColors.radar, 0.7)
+                      : RColors.tint(RColors.separator, 0),
             ),
           ),
           child: Row(
@@ -243,7 +259,9 @@ class _RTextFieldState extends State<RTextField> {
                   maxLines: widget.maxLines,
                   maxLength: limit,
                   maxLengthEnforcement: MaxLengthEnforcement.enforced,
-                  textCapitalization: TextCapitalization.sentences,
+                  textCapitalization: widget.textCapitalization,
+                  keyboardType: widget.keyboardType,
+                  autocorrect: widget.autocorrect,
                   keyboardAppearance: Brightness.dark,
                   style: RText.callout,
                   cursorColor: RColors.radar,
@@ -270,7 +288,7 @@ class _RTextFieldState extends State<RTextField> {
             listenable: widget.controller,
             builder: (context, _) {
               final left = limit - widget.controller.text.characters.length;
-              if (left > 100) return const SizedBox.shrink();
+              if (left > widget.counterWhenLeft) return const SizedBox.shrink();
               return Padding(
                 padding: const EdgeInsets.only(top: RSpace.xs, right: RSpace.xs),
                 child: Text('$left',
