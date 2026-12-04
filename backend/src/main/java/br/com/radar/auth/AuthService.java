@@ -8,6 +8,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.*;
 import java.time.*;
 import java.util.*;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -22,6 +24,8 @@ public class AuthService {
   private final String issuer;
   private final long accessSeconds, anonymousSeconds, refreshDays;
   private final String dummy;
+  private final SecretKeySpec key;
+  private final Duration refreshReuse;
 
   public AuthService(
       IdentityRepository identities,
@@ -30,7 +34,9 @@ public class AuthService {
       @Value("${radar.security.issuer}") String issuer,
       @Value("${radar.security.access-seconds}") long accessSeconds,
       @Value("${radar.security.anonymous-seconds}") long anonymousSeconds,
-      @Value("${radar.security.refresh-days}") long refreshDays) {
+      @Value("${radar.security.refresh-days}") long refreshDays,
+      @Value("${radar.security.refresh-reuse-seconds:600}") long refreshReuseSeconds,
+      SecretKeySpec key) {
     this.identities = identities;
     this.passwords = passwords;
     this.encoder = encoder;
@@ -38,6 +44,8 @@ public class AuthService {
     this.accessSeconds = accessSeconds;
     this.anonymousSeconds = anonymousSeconds;
     this.refreshDays = refreshDays;
+    this.refreshReuse = Duration.ofSeconds(refreshReuseSeconds);
+    this.key = key;
     dummy = passwords.encode(UUID.randomUUID().toString());
   }
 
@@ -72,13 +80,35 @@ public class AuthService {
     return issue(u.getId(), u.getString("role"), false);
   }
 
+  /**
+   * Troca o refresh token por um novo (uso único). O sucessor é derivado do token anterior, então
+   * repetir a troca logo depois (resposta perdida na rede, app suspenso no meio da chamada, duas
+   * abas) devolve o mesmo sucessor em vez de derrubar a sessão da pessoa.
+   */
   public Tokens refresh(String token) {
-    String sid = UUID.randomUUID().toString(), refresh = randomToken();
+    String refresh = successor(token);
     Instant now = Instant.now();
-    var u =
+    var r =
         identities.consumeRefresh(
-            token, sid, hash(refresh), now.plus(Duration.ofDays(refreshDays)));
-    return encode(u.getId(), u.getString("role"), u.getString("email") == null, sid, refresh, now);
+            token,
+            UUID.randomUUID().toString(),
+            hash(refresh),
+            now.plus(Duration.ofDays(refreshDays)),
+            now.minus(refreshReuse));
+    var u = r.user();
+    return encode(
+        u.getId(), u.getString("role"), u.getString("email") == null, r.sessionId(), refresh, now);
+  }
+
+  private String successor(String token) {
+    try {
+      var mac = Mac.getInstance("HmacSHA256");
+      mac.init(key);
+      byte[] out = mac.doFinal(("refresh-successor:" + token).getBytes(StandardCharsets.UTF_8));
+      return Base64.getUrlEncoder().withoutPadding().encodeToString(out);
+    } catch (GeneralSecurityException e) {
+      throw new IllegalStateException(e);
+    }
   }
 
   public void logout(String sid) {

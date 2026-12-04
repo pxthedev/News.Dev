@@ -344,7 +344,12 @@ class ApiIntegrationTest {
     var refreshed =
         postJson(
             "/v1/auth/refresh", Map.of("refreshToken", tokens.get("refreshToken").asText()), 200);
-    postJson("/v1/auth/refresh", Map.of("refreshToken", tokens.get("refreshToken").asText()), 401);
+    // Repetir a troca (resposta perdida, app suspenso) devolve o mesmo sucessor, sem nova sessão.
+    var replay =
+        postJson(
+            "/v1/auth/refresh", Map.of("refreshToken", tokens.get("refreshToken").asText()), 200);
+    assertThat(replay.get("refreshToken").asText())
+        .isEqualTo(refreshed.get("refreshToken").asText());
     mvc.perform(get("/v1/me").header("Authorization", "Bearer " + original))
         .andExpect(status().isUnauthorized());
     mvc.perform(
@@ -355,6 +360,8 @@ class ApiIntegrationTest {
         .andExpect(status().isUnauthorized());
     postJson(
         "/v1/auth/refresh", Map.of("refreshToken", refreshed.get("refreshToken").asText()), 401);
+    // Depois de sair, nem o token anterior traz a sessão de volta.
+    postJson("/v1/auth/refresh", Map.of("refreshToken", tokens.get("refreshToken").asText()), 401);
   }
 
   @Test
@@ -747,29 +754,25 @@ class ApiIntegrationTest {
   }
 
   @Test
-  void concurrentRefreshHasExactlyOneWinner() throws Exception {
+  void concurrentRefreshRotatesOnceAndBothGetTheSameSuccessor() throws Exception {
     String refresh = anonymous().get("refreshToken").asText();
     var gate = new java.util.concurrent.CountDownLatch(1);
     try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
-      java.util.concurrent.Callable<Boolean> task =
+      java.util.concurrent.Callable<String> task =
           () -> {
             gate.await();
-            try {
-              authService.refresh(refresh);
-              return true;
-            } catch (br.com.radar.common.ApiException e) {
-              assertThat(e.status.value()).isEqualTo(401);
-              return false;
-            }
+            return authService.refresh(refresh).refreshToken();
           };
       var first = pool.submit(task);
       var second = pool.submit(task);
       gate.countDown();
-      assertThat(
-              List.of(
-                  first.get(10, java.util.concurrent.TimeUnit.SECONDS),
-                  second.get(10, java.util.concurrent.TimeUnit.SECONDS)))
-          .containsExactlyInAnyOrder(true, false);
+      String a = first.get(10, java.util.concurrent.TimeUnit.SECONDS);
+      String b = second.get(10, java.util.concurrent.TimeUnit.SECONDS);
+      assertThat(a).isEqualTo(b);
+      // O sucessor segue de uso único: girá-lo invalida a cadeia anterior.
+      authService.refresh(a);
+      assertThatThrownBy(() -> authService.refresh(refresh))
+          .isInstanceOf(br.com.radar.common.ApiException.class);
     }
   }
 
@@ -1155,7 +1158,7 @@ class ApiIntegrationTest {
   }
 
   @Test
-  void concurrentRefreshIsSingleUseOnPostgres() throws Exception {
+  void concurrentRefreshOnPostgresIsIdempotent() throws Exception {
     var account =
         postJson(
             "/v1/auth/register",
@@ -1179,7 +1182,7 @@ class ApiIntegrationTest {
       var first = pool.submit(attempt);
       var second = pool.submit(attempt);
       start.countDown();
-      assertThat(java.util.List.of(first.get(), second.get())).containsExactlyInAnyOrder(200, 401);
+      assertThat(java.util.List.of(first.get(), second.get())).containsExactly(200, 200);
     }
   }
 

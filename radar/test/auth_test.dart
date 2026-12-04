@@ -132,6 +132,55 @@ void main() {
     expect((await SharedPreferences.getInstance()).getKeys(),
         {'backend_generation.v1'});
   });
+  test(
+      'cadastro com sessão de conta expirada cria conta nova sem avisar expiração',
+      () async {
+    final store = await LocalStore.open(vault: MemoryCredentialVault());
+    await store.setCredentials(
+        token: 'expired', refreshToken: 'revoked', isAccount: true);
+    var notified = 0;
+    final paths = <String>[];
+    final api = ApiClient(
+        baseUrl: 'https://example.com',
+        store: store,
+        client: MockClient((request) async {
+          paths.add(request.url.path);
+          if (request.url.path == '/v1/auth/anonymous') {
+            return response({'token': 'anon', 'refreshToken': 'anon-r'}, 201);
+          }
+          if (request.url.path == '/v1/auth/upgrade' &&
+              request.headers['Authorization'] == 'Bearer anon') {
+            return response({'token': 'nova', 'refreshToken': 'nova-r'}, 201);
+          }
+          return response({}, 401);
+        }))
+      ..onSessionExpired = () async => notified++;
+    await api.signUp('Ana', 'ana@example.com', 'senha-forte-de-teste');
+    expect(paths, ['/v1/auth/anonymous', '/v1/auth/upgrade']);
+    expect(notified, 0);
+    expect(store.token, 'nova');
+    expect(store.isAccount, isTrue);
+  });
+  test('cadastro recupera quando a sessão anônima foi recusada', () async {
+    final store = await LocalStore.open(vault: MemoryCredentialVault());
+    await store.setCredentials(token: 'velho', refreshToken: 'velho-r');
+    final api = ApiClient(
+        baseUrl: 'https://example.com',
+        store: store,
+        client: MockClient((request) async {
+          final auth = request.headers['Authorization'];
+          if (request.url.path == '/v1/auth/anonymous') {
+            return response({'token': 'anon', 'refreshToken': 'anon-r'}, 201);
+          }
+          if (request.url.path == '/v1/auth/upgrade' && auth == 'Bearer anon') {
+            return response({'token': 'nova', 'refreshToken': 'nova-r'}, 201);
+          }
+          return response({}, 401);
+        }));
+    await api.signUp('Ana', 'ana@example.com', 'senha-forte-de-teste');
+    expect(store.token, 'nova');
+    expect(store.isAccount, isTrue);
+  });
   test('logout revoga no servidor antes de apagar o cofre e os caches privados',
       () async {
     final vault = MemoryCredentialVault();

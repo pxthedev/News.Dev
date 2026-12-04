@@ -1,5 +1,29 @@
-name: Fionova CI
-on: [push, pull_request]
+name: NewsHertz CI/CD
+
+# CI: todo push e PR roda os testes do backend (com Postgres real), a análise e os testes do
+# Flutter e o build web (PWA). Nada chega à produção sem passar por aqui.
+# CD: push na main, com tudo verde, monta o pacote da Discloud (jar + PWA), envia para o app e
+# confere a produção (health, /app/, /v1/waitlist). Se a conferência falhar, o job fica vermelho.
+#
+# Configuração (Settings > Secrets and variables > Actions):
+#   secrets.DISCLOUD_TOKEN   token da API da Discloud (sem ele, o deploy é pulado e o pacote fica
+#                            só como artefato do run)
+#   secrets.OWNER_EMAILS     emails das contas principais, separados por vírgula (opcional)
+#   vars.DISCLOUD_APP_ID     ID do app na Discloud (padrão: appnewsai)
+#   vars.SUPABASE_URL, vars.SUPABASE_PUBLISHABLE_KEY, vars.GOOGLE_WEB_CLIENT_ID  (build web)
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  PUBLIC_URL: https://appnewsai.discloud.app
+
 jobs:
   backend:
     runs-on: ubuntu-latest
@@ -28,6 +52,14 @@ jobs:
           java-version: '21'
           cache: maven
       - run: mvn -B -f backend/pom.xml verify spotless:check
+      - name: Guarda o jar testado
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-jar
+          path: backend/target/*.jar
+          retention-days: 7
+
   flutter:
     runs-on: ubuntu-latest
     steps:
@@ -43,3 +75,117 @@ jobs:
         working-directory: radar
       - run: flutter test
         working-directory: radar
+      - name: Build web (PWA em /app/)
+        working-directory: radar
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+        run: |
+          flutter build web --release --no-pub --base-href /app/ \
+            --dart-define=RADAR_API_URL=/ \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
+            --dart-define=GOOGLE_WEB_CLIENT_ID="$GOOGLE_WEB_CLIENT_ID"
+          test -f build/web/index.html
+      - name: Guarda o PWA
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: radar/build/web
+          retention-days: 7
+
+  package:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [backend, flutter]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: backend-jar
+          path: dist/jar
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+          path: dist/web
+      - name: Monta o pacote da Discloud
+        env:
+          OWNER_EMAILS: ${{ secrets.OWNER_EMAILS }}
+          APP_ID: ${{ vars.DISCLOUD_APP_ID || 'appnewsai' }}
+        run: |
+          python3 - <<'PY'
+          import glob, os, re, zipfile
+          jars = [j for j in glob.glob('dist/jar/*.jar') if not j.endswith('-plain.jar')]
+          assert len(jars) == 1, jars
+          config = open('backend/discloud.config', encoding='utf-8').read()
+          config = re.sub(r'(?m)^ID=.*$', 'ID=' + os.environ['APP_ID'], config)
+          with zipfile.ZipFile('newshertz-discloud.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+              z.write(jars[0], 'app.jar')
+              z.writestr('discloud.config', config)
+              for root, _, files in os.walk('dist/web'):
+                  for f in files:
+                      path = os.path.join(root, f)
+                      z.write(path, 'web/' + os.path.relpath(path, 'dist/web').replace(os.sep, '/'))
+              owners = os.environ.get('OWNER_EMAILS', '').strip()
+              if owners:
+                  z.writestr('config/application.properties',
+                             'radar.bootstrap.owner-emails=' + owners + '\n')
+          names = zipfile.ZipFile('newshertz-discloud.zip').namelist()
+          assert 'app.jar' in names and 'web/index.html' in names, names
+          print(len(names), 'arquivos no pacote')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: newshertz-discloud-${{ github.sha }}
+          path: newshertz-discloud.zip
+          retention-days: 30
+
+  deploy:
+    needs: package
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ env.PUBLIC_URL }}/app/
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      DISCLOUD_TOKEN: ${{ secrets.DISCLOUD_TOKEN }}
+      APP_ID: ${{ vars.DISCLOUD_APP_ID || 'appnewsai' }}
+    steps:
+      - name: Sem token da Discloud
+        if: env.DISCLOUD_TOKEN == ''
+        run: echo "::notice::DISCLOUD_TOKEN não configurado; deploy pulado. O pacote está nos artefatos do run."
+      - uses: actions/download-artifact@v4
+        if: env.DISCLOUD_TOKEN != ''
+        with:
+          name: newshertz-discloud-${{ github.sha }}
+      - name: Envia para a Discloud
+        if: env.DISCLOUD_TOKEN != ''
+        run: |
+          status=$(curl -sS -o response.json -w '%{http_code}' -X PUT \
+            -H "api-token: $DISCLOUD_TOKEN" \
+            -F "file=@newshertz-discloud.zip" \
+            "https://api.discloud.app/v2/app/$APP_ID/commit")
+          cat response.json; echo
+          test "$status" -ge 200 -a "$status" -lt 300
+      - name: Confere a produção
+        if: env.DISCLOUD_TOKEN != ''
+        run: |
+          # A Discloud reinicia o app depois do commit; espera subir (até ~6 min).
+          sleep 45
+          for i in $(seq 1 40); do
+            health=$(curl -s -o /dev/null -w '%{http_code}' "$PUBLIC_URL/actuator/health" || true)
+            if [ "$health" = "200" ]; then break; fi
+            echo "health=$health, aguardando..."; sleep 8
+          done
+          test "$health" = "200"
+          curl -fsS "$PUBLIC_URL/actuator/health" | grep -q '"UP"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$PUBLIC_URL/app/")" = "200"
+          curl -fsS "$PUBLIC_URL/v1/waitlist" | grep -q '"limit"'
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
+            -H "Origin: $PUBLIC_URL" -d '{"platform":"other"}' "$PUBLIC_URL/v1/auth/anonymous")
+          test "$code" = "200" -o "$code" = "201"
+          echo "Produção respondendo."

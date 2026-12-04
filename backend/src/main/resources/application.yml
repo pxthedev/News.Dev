@@ -11,7 +11,8 @@ spring:
     username: ${SUPABASE_DB_USER:postgres}
     password: ${SUPABASE_DB_PASSWORD:}
     hikari:
-      maximum-pool-size: ${DB_POOL_SIZE:5}
+      maximum-pool-size: ${DB_POOL_SIZE:12}
+      minimum-idle: ${DB_POOL_MIN_IDLE:2}
       connection-timeout: 10000
   flyway:
     enabled: ${DB_MIGRATIONS_ENABLED:true}
@@ -38,12 +39,26 @@ spring:
 server:
   port: ${PORT:8080}
   shutdown: graceful
+  # Atrás do proxy da Discloud: usa o IP real do leitor (X-Forwarded-For de proxies internos).
+  forward-headers-strategy: native
+  compression:
+    enabled: true
+    mime-types: application/json,text/html,text/css,application/javascript,image/svg+xml
+    min-response-size: 2KB
   error:
     include-message: never
     include-stacktrace: never
   tomcat:
     max-http-form-post-size: 1MB
     max-swallow-size: 1MB
+    threads:
+      max: ${SERVER_MAX_THREADS:200}
+      min-spare: 20
+    accept-count: ${SERVER_ACCEPT_COUNT:200}
+    max-connections: ${SERVER_MAX_CONNECTIONS:8192}
+    remoteip:
+      remote-ip-header: x-forwarded-for
+      protocol-header: x-forwarded-proto
 management:
   health:
     mail:
@@ -107,6 +122,10 @@ radar:
     access-seconds: 3600
     anonymous-seconds: 2592000
     refresh-days: 30
+    # Repetir a troca do refresh token nesse intervalo devolve o mesmo sucessor (rede instável).
+    refresh-reuse-seconds: ${REFRESH_REUSE_SECONDS:600}
+    # Por IP real do leitor, por minuto, nas rotas POST /v1/auth/* e /v1/waitlist.
+    auth-requests-per-minute: ${AUTH_RATE_LIMIT:120}
     cors-origins: ${CORS_ORIGINS:http://localhost:3000}
   bootstrap:
     admin-email: ${ADMIN_EMAIL:}
