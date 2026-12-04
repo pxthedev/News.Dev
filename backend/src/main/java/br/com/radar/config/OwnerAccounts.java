@@ -36,6 +36,7 @@ public class OwnerAccounts implements ApplicationRunner {
   }
 
   public void run(ApplicationArguments args) {
+    log.info("Contas principais configuradas: {}.", emails.size());
     for (var email : emails) {
       var user = identities.byEmail(email);
       if (user == null || !user.exists()) {
