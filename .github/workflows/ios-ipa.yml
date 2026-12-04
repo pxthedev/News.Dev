@@ -26,11 +26,22 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
+      # A rede dos runners às vezes cai no meio do download do Flutter (curl exit 28,
+      # ENOTFOUND no cache). Uma segunda tentativa, sem o cache, evita perder o run inteiro.
+      - id: flutter
+        uses: subosito/flutter-action@v2
+        continue-on-error: true
         with:
           flutter-version: '3.44.1'
           channel: stable
           cache: true
+      - name: Flutter (nova tentativa sem cache)
+        if: steps.flutter.outcome == 'failure'
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.1'
+          channel: stable
+          cache: false
       - name: Validar assinatura e importar certificado
         if: inputs.export_method != 'sideloadly'
         shell: bash
