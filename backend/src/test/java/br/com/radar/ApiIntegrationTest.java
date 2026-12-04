@@ -1260,5 +1260,11 @@ class ApiIntegrationTest {
         .andExpect(content().string(org.hamcrest.Matchers.containsString("NewsHertz")))
         .andExpect(header().string("Cache-Control", "no-cache"));
     mvc.perform(get("/v1/me")).andExpect(status().isUnauthorized());
+    mvc.perform(
+            post("/v1/auth/anonymous")
+                .header("Origin", br.com.radar.content.SharedArticleController.HOST)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"platform\":\"other\"}"))
+        .andExpect(status().isOk());
   }
 }

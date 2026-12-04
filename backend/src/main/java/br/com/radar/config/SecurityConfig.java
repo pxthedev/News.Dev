@@ -142,7 +142,13 @@ public class SecurityConfig {
   @Bean
   CorsConfigurationSource cors(@Value("${radar.security.cors-origins}") String origins) {
     var c = new CorsConfiguration();
-    c.setAllowedOrigins(Arrays.stream(origins.split(",")).map(String::trim).toList());
+    // O PWA em /app/ chama a API pelo endereço público; atrás do proxy da Discloud o Spring
+    // não percebe que é a mesma origem, então ela entra sempre na lista.
+    var allowed =
+        new java.util.ArrayList<>(Arrays.stream(origins.split(",")).map(String::trim).toList());
+    if (!allowed.contains(br.com.radar.content.SharedArticleController.HOST))
+      allowed.add(br.com.radar.content.SharedArticleController.HOST);
+    c.setAllowedOrigins(allowed);
     c.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
     c.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "Accept-Language"));
     c.setMaxAge(3600L);
