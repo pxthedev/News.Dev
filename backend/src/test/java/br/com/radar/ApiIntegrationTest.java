@@ -1108,7 +1108,13 @@ class ApiIntegrationTest {
         });
     var worker =
         new br.com.radar.delivery.DeliveryWorker(
-            db, deliveryQueue, mail, pushSender, jsonStore, "test@example.org");
+            db,
+            deliveryQueue,
+            mail,
+            pushSender,
+            jsonStore,
+            new br.com.radar.delivery.ResendClient(json, ""),
+            "test@example.org");
     worker.run();
     var ref = db.doc("outbox", id);
     assertThat(db.get(ref).getString("state")).isEqualTo("pending");

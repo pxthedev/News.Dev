@@ -65,7 +65,7 @@ public class RssFetcher {
         download(
             HttpRequest.newBuilder(URI.create(url))
                 .timeout(Duration.ofSeconds(10))
-                .header("User-Agent", "news.dev-feed-reader/1.0")
+                .header("User-Agent", "NewsHertz-feed-reader/1.0")
                 .header("Accept-Encoding", "gzip")
                 .GET()
                 .build(),
@@ -203,7 +203,7 @@ public class RssFetcher {
           download(
               HttpRequest.newBuilder(uri)
                   .timeout(Duration.ofSeconds(10))
-                  .header("User-Agent", "Mozilla/5.0 (compatible; news.dev-reader/1.0)")
+                  .header("User-Agent", "Mozilla/5.0 (compatible; NewsHertz-reader/1.0)")
                   .header("Accept", "text/html")
                   .header("Accept-Encoding", "gzip")
                   .GET()

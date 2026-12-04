@@ -285,6 +285,10 @@ class _ProfileHeader extends StatelessWidget {
                       ],
                     ],
                   ),
+                  if (state.founderNumber != null) ...[
+                    const SizedBox(height: 6),
+                    FounderBadge(number: state.founderNumber!),
+                  ],
                   if (state.userHeadline.isNotEmpty) ...[
                     const SizedBox(height: 2),
                     Text(state.userHeadline,

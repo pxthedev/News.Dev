@@ -91,7 +91,8 @@ public class SecurityConfig {
                         "/m/*",
                         "/app",
                         "/app/**",
-                        "/.well-known/assetlinks.json")
+                        "/.well-known/assetlinks.json",
+                        "/v1/waitlist")
                     .permitAll()
                     .requestMatchers(
                         org.springframework.http.HttpMethod.POST,
@@ -101,7 +102,8 @@ public class SecurityConfig {
                         "/v1/auth/refresh",
                         "/v1/auth/forgot-password",
                         "/v1/auth/reset-password",
-                        "/v1/auth/supabase")
+                        "/v1/auth/supabase",
+                        "/v1/waitlist")
                     .permitAll()
                     .requestMatchers("/v1/admin/**", "/actuator/**")
                     .hasRole("ADMIN")

@@ -1,4 +1,4 @@
-# news.dev API · Supabase
+# NewsHertz API · Supabase
 
 Backend Java 21 / Spring Boot 3.5, Spring Security, JDBC/PostgreSQL e Flyway.
 

@@ -146,8 +146,8 @@ jobs:
             flutter build ios --no-codesign "${build_args[@]}"
             mkdir -p "$RUNNER_TEMP/unsigned/Payload" build/ios/ipa
             ditto build/ios/iphoneos/Runner.app "$RUNNER_TEMP/unsigned/Payload/Runner.app"
-            ditto -c -k --keepParent "$RUNNER_TEMP/unsigned/Payload" build/ios/ipa/news.dev-Sideloadly.ipa
-            unzip -tq build/ios/ipa/news.dev-Sideloadly.ipa
+            ditto -c -k --keepParent "$RUNNER_TEMP/unsigned/Payload" build/ios/ipa/NewsHertz-Sideloadly.ipa
+            unzip -tq build/ios/ipa/NewsHertz-Sideloadly.ipa
           else
             export FLUTTER_XCODE_CODE_SIGN_STYLE=Manual
             export FLUTTER_XCODE_DEVELOPMENT_TEAM="$APPLE_TEAM_ID"

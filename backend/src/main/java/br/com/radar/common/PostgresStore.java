@@ -26,17 +26,25 @@ public class PostgresStore {
       new DateTimeFormatterBuilder().appendInstant(9).toFormatter();
   private static final Map<String, String> TABLES =
       Map.ofEntries(
-          Map.entry("users", "users"), Map.entry("emails", "emails"),
-          Map.entry("sessions", "sessions"), Map.entry("refreshTokens", "refresh_tokens"),
+          Map.entry("users", "users"),
+          Map.entry("emails", "emails"),
+          Map.entry("sessions", "sessions"),
+          Map.entry("refreshTokens", "refresh_tokens"),
           Map.entry("socialIdentities", "social_identities"),
-              Map.entry("passwordResets", "password_resets"),
-          Map.entry("articles", "articles"), Map.entry("liveEvents", "live_events"),
-          Map.entry("readerEvents", "reader_events"), Map.entry("outbox", "outbox"),
-          Map.entry("sources", "sources"), Map.entry("imports", "imports"),
-          Map.entry("pushTokens", "push_tokens"), Map.entry("system", "system"),
-          Map.entry("users/saved", "user_saved"), Map.entry("users/reads", "user_reads"),
+          Map.entry("passwordResets", "password_resets"),
+          Map.entry("articles", "articles"),
+          Map.entry("liveEvents", "live_events"),
+          Map.entry("readerEvents", "reader_events"),
+          Map.entry("outbox", "outbox"),
+          Map.entry("sources", "sources"),
+          Map.entry("imports", "imports"),
+          Map.entry("pushTokens", "push_tokens"),
+          Map.entry("system", "system"),
+          Map.entry("waitlist", "waitlist"),
+          Map.entry("users/saved", "user_saved"),
+          Map.entry("users/reads", "user_reads"),
           Map.entry("users/readingDays", "user_reading_days"),
-              Map.entry("users/alerts", "user_alerts"));
+          Map.entry("users/alerts", "user_alerts"));
 
   public PostgresStore(JdbcTemplate jdbc, JsonStore json, PlatformTransactionManager manager) {
     this.jdbc = jdbc;

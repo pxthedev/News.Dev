@@ -855,6 +855,35 @@ class HairlineDivider extends StatelessWidget {
       );
 }
 
+/// Selo de fundador: as primeiras pessoas da lista de espera da Comunidade.
+class FounderBadge extends StatelessWidget {
+  const FounderBadge({super.key, required this.number});
+  final int number;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = context.tr('Fundador nº {n}', {'n': number});
+    return Semantics(
+      label: label,
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: RColors.onRadar,
+          borderRadius: BorderRadius.circular(RRadius.pill),
+          border: Border.all(color: RColors.radar.withValues(alpha: 0.5)),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.workspace_premium_rounded,
+              size: 14, color: RColors.radar),
+          const SizedBox(width: 4),
+          Text(label, style: RText.caption1Emph.withColor(RColors.radar)),
+        ]),
+      ),
+    );
+  }
+}
+
 /// Selo verde (cor do app) de conta verificada.
 class VerifiedBadge extends StatelessWidget {
   const VerifiedBadge({super.key, this.size = 18});

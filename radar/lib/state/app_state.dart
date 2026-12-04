@@ -62,6 +62,7 @@ class AppState extends ChangeNotifier {
   ProfileAccent userAccent = ProfileAccent.radar;
   bool isAdmin = false;
   bool isVerified = false;
+  int? founderNumber;
   int _profileRevision = 0;
   String? userEmail;
   bool get isAccount =>
@@ -140,6 +141,7 @@ class AppState extends ChangeNotifier {
     userAccent = ProfileAccent.fromKey(profile.accentColor);
     isAdmin = profile.admin;
     isVerified = profile.verified;
+    founderNumber = profile.founderNumber;
   }
 
   Future<void> updateProfile(
@@ -258,6 +260,7 @@ class AppState extends ChangeNotifier {
     userAccent = ProfileAccent.radar;
     isAdmin = false;
     isVerified = false;
+    founderNumber = null;
     memberSince = null;
     week = const WeeklyStats(
         scoops: 0,
@@ -365,6 +368,7 @@ class AppState extends ChangeNotifier {
         'userAccent': userAccent.key,
         'isAdmin': isAdmin,
         'isVerified': isVerified,
+        'founderNumber': founderNumber,
         'memberSince': memberSince?.toUtc().toIso8601String(),
         'week': week.toJson(),
         'prefs': prefs.toJson(),
@@ -392,6 +396,7 @@ class AppState extends ChangeNotifier {
     userAccent = ProfileAccent.fromKey(j.strOrNull('userAccent'));
     isAdmin = j.boolean('isAdmin');
     isVerified = j.boolean('isVerified');
+    founderNumber = j.intOrNull('founderNumber');
     memberSince = j['memberSince'] == null ? null : j.date('memberSince');
     if (j['week'] is Map) week = WeeklyStats.fromJson(j.obj('week'));
     if (j['prefs'] is Map) {
