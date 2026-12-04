@@ -25,8 +25,9 @@ import org.springframework.web.cors.*;
 @EnableMethodSecurity
 public class SecurityConfig {
   @Bean
-  PasswordEncoder passwords() {
-    return new BCryptPasswordEncoder(12);
+  PasswordEncoder passwords(@Value("${radar.security.bcrypt-strength:10}") int strength) {
+    // Custo 10 (padrão do Spring, mínimo da OWASP): o 12 levava ~5 s por login na CPU da Discloud.
+    return new BCryptPasswordEncoder(strength);
   }
 
   @Bean

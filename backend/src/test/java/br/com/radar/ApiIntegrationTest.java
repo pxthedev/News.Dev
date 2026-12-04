@@ -1259,6 +1259,28 @@ class ApiIntegrationTest {
   }
 
   @Test
+  void oldExpensivePasswordHashStillLogsInAndIsRehashedCheaper() throws Exception {
+    String email = "custo-" + UUID.randomUUID().toString().substring(0, 8) + "@radar.test";
+    postJson(
+        "/v1/auth/register",
+        Map.of("email", email, "name", "Ana", "password", "Senha-bem-forte-2026"),
+        201);
+    String id =
+        db.get(db.doc("emails", br.com.radar.common.PostgresStore.hash(email))).getString("userId");
+    var ref = db.doc("users", id);
+    assertThat(db.get(ref).getString("passwordHash")).startsWith("$2a$10$");
+    String old =
+        new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder(12)
+            .encode("Senha-bem-forte-2026");
+    br.com.radar.common.PostgresStore.await(ref.update("passwordHash", old));
+
+    postJson("/v1/auth/login", Map.of("email", email, "password", "Senha-bem-forte-2026"), 200);
+    assertThat(db.get(ref).getString("passwordHash")).startsWith("$2a$10$");
+    postJson("/v1/auth/login", Map.of("email", email, "password", "Senha-bem-forte-2026"), 200);
+    postJson("/v1/auth/login", Map.of("email", email, "password", "errada-Senha-2026"), 401);
+  }
+
+  @Test
   void adminDashboardShowsMetricsAndWaitlistOnlyToAdmins() throws Exception {
     String email = "fila-" + UUID.randomUUID().toString().substring(0, 8) + "@radar.test";
     postJson("/v1/waitlist", Map.of("email", email), 201);

@@ -127,6 +127,18 @@ public class IdentityRepository {
     return v == null ? 0 : v;
   }
 
+  /** Troca o hash da senha por um equivalente (mesma senha), só se ninguém mudou a senha antes. */
+  public void rehashPassword(String user, String expected, String hash) {
+    store.transaction(
+        tx -> {
+          var ref = userRef(user);
+          var u = await(tx.get(ref));
+          if (u.exists() && expected.equals(u.getString("passwordHash")))
+            tx.update(ref, map("passwordHash", hash));
+          return null;
+        });
+  }
+
   public void revoke(String id) {
     await(store.doc("sessions", id).update("revoked", true));
   }

@@ -26,6 +26,9 @@ public class AuthService {
   private final String dummy;
   private final SecretKeySpec key;
   private final Duration refreshReuse;
+  private final int bcryptStrength;
+  private static final java.util.regex.Pattern BCRYPT_COST =
+      java.util.regex.Pattern.compile("^\\$2[aby]?\\$(\\d{2})\\$");
 
   public AuthService(
       IdentityRepository identities,
@@ -36,6 +39,7 @@ public class AuthService {
       @Value("${radar.security.anonymous-seconds}") long anonymousSeconds,
       @Value("${radar.security.refresh-days}") long refreshDays,
       @Value("${radar.security.refresh-reuse-seconds:600}") long refreshReuseSeconds,
+      @Value("${radar.security.bcrypt-strength:10}") int bcryptStrength,
       SecretKeySpec key) {
     this.identities = identities;
     this.passwords = passwords;
@@ -45,6 +49,7 @@ public class AuthService {
     this.anonymousSeconds = anonymousSeconds;
     this.refreshDays = refreshDays;
     this.refreshReuse = Duration.ofSeconds(refreshReuseSeconds);
+    this.bcryptStrength = bcryptStrength;
     this.key = key;
     dummy = passwords.encode(UUID.randomUUID().toString());
   }
@@ -77,6 +82,7 @@ public class AuthService {
     if (!passwords.matches(r.password(), stored == null ? dummy : stored)
         || u == null
         || stored == null) throw ApiException.unauthorized();
+    rehashIfNeeded(u.getId(), stored, r.password());
     return issue(u.getId(), u.getString("role"), false);
   }
 
@@ -85,6 +91,17 @@ public class AuthService {
    * repetir a troca logo depois (resposta perdida na rede, app suspenso no meio da chamada, duas
    * abas) devolve o mesmo sucessor em vez de derrubar a sessão da pessoa.
    */
+  /** Senhas gravadas com custo maior que o atual são regravadas no login, que já tem a senha. */
+  private void rehashIfNeeded(String user, String stored, String password) {
+    var m = BCRYPT_COST.matcher(stored);
+    if (!m.find() || Integer.parseInt(m.group(1)) <= bcryptStrength) return;
+    try {
+      identities.rehashPassword(user, stored, passwords.encode(password));
+    } catch (RuntimeException e) {
+      // Nunca impede o login; tenta de novo na próxima vez.
+    }
+  }
+
   public Tokens refresh(String token) {
     String refresh = successor(token);
     Instant now = Instant.now();
