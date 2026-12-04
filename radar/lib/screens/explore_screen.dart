@@ -1,14 +1,19 @@
 import '../l10n/app_copy.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 
 import '../data/models.dart';
 import '../data/repository.dart';
 import '../routes.dart';
 import '../theme/tokens.dart';
+import '../widgets/conversation.dart';
 import '../widgets/primitives.dart';
 
 /// 07 · Explorar
+///
+/// Busca no topo, "Em alta agora" como lista editorial (número grande, sem
+/// cartão por item), tópicos agrupados num cartão só, com o ícone Tabler de
+/// cada categoria, e pessoas em círculo ([PersonAvatar]).
 class ExploreScreen extends StatefulWidget {
   const ExploreScreen({super.key});
 
@@ -19,6 +24,9 @@ class ExploreScreen extends StatefulWidget {
 class _ExploreScreenState extends State<ExploreScreen> {
   ExploreData? _data;
   String? _error;
+
+  /// Respiro entre as seções da tela.
+  static const _sectionGap = 28.0;
 
   @override
   void initState() {
@@ -45,101 +53,90 @@ class _ExploreScreenState extends State<ExploreScreen> {
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
     final data = _data;
+    final padding = EdgeInsets.fromLTRB(RSpace.screen, top + RSpace.s, RSpace.screen, RSize.tabClearance(context));
     final header = [
       Semantics(header: true, child: Text(context.tr('Explorar'), style: RText.largeTitle)),
       const SizedBox(height: 14),
       const _SearchFieldButton(),
-      const SizedBox(height: 16),
+      const SizedBox(height: _sectionGap),
     ];
     if (data == null) {
       return ListView(
-        padding: EdgeInsets.fromLTRB(20, top + 8, 20, RSize.tabClearance(context)),
+        padding: padding,
         children: [
           ...header,
           if (_error != null)
             EmptyState(
-              icon: Icons.wifi_off,
+              icon: TablerIcons.wifi_off,
               title: _error!,
               message: 'Confira a conexão e tente de novo.',
               actionLabel: 'Tentar de novo',
               onAction: _load,
             )
           else
-            const Padding(padding: EdgeInsets.all(24), child: CupertinoActivityIndicator()),
+            const Padding(padding: EdgeInsets.all(RSpace.xl), child: CupertinoActivityIndicator()),
         ],
       );
     }
-    final stats = data.topics;
     final trending = data.trending;
+    final topics = data.topics;
     return ListView(
-      padding: EdgeInsets.fromLTRB(20, top + 8, 20, RSize.tabClearance(context)),
+      padding: padding,
       children: [
         ...header,
-        for (var r = 0; r < stats.length; r += 2) ...[
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+        if (trending.isNotEmpty) ...[
+          SectionHeader(
+            'Em alta agora',
+            action: 'Ver ranking',
+            onAction: () => _openRanking(trending),
+          ),
+          for (var i = 0; i < trending.length; i++) ...[
+            _TrendingRow(rank: i + 1, item: trending[i]),
+            if (i < trending.length - 1) const HairlineDivider(indent: _TrendingRow.textInset),
+          ],
+          const SizedBox(height: _sectionGap),
+        ],
+        if (topics.isNotEmpty) ...[
+          const SectionHeader('Tópicos'),
+          const SizedBox(height: RSpace.s),
+          RCard(
+            padding: const EdgeInsets.symmetric(horizontal: RSpace.l),
+            child: Column(
               children: [
-                Expanded(child: _TopicCard(stat: stats[r])),
-                const SizedBox(width: 12),
-                Expanded(child: r + 1 < stats.length ? _TopicCard(stat: stats[r + 1]) : const SizedBox()),
+                for (var i = 0; i < topics.length; i++) ...[
+                  _TopicRow(stat: topics[i]),
+                  if (i < topics.length - 1) const HairlineDivider(indent: _TopicRow.textInset),
+                ],
               ],
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: _sectionGap),
         ],
-        const SizedBox(height: 8),
-        SectionHeader(
-          'Em alta agora',
-          action: 'Ver ranking',
-          onAction: () => _openRanking(trending),
-        ),
-        const SizedBox(height: 4),
-        RCard(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Column(
-            children: [
-              for (var i = 0; i < trending.length; i++) ...[
-                _TrendingRow(rank: i + 1, item: trending[i]),
-                if (i < trending.length - 1) const HairlineDivider(indent: 36),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 24),
-        const SectionHeader('Pessoas em destaque'),
-        const SizedBox(height: 10),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          clipBehavior: Clip.none,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final p in data.people)
-                Padding(
-                  padding: const EdgeInsets.only(right: 16),
-                  child: Pressable(
-                    onTap: () => Routes.openSearch(p.fullName),
-                    semanticLabel: p.fullName,
-                    child: ExcludeSemantics(
-                      child: Column(
-                        children: [
-                          InitialsAvatar(p.initials, size: 56, color: p.color),
-                          const SizedBox(height: 6),
-                          Text(p.shortName, style: RText.caption1.withColor(RColors.textSecondary)),
-                        ],
-                      ),
-                    ),
+        if (data.people.isNotEmpty) ...[
+          const SectionHeader('Pessoas em destaque'),
+          const SizedBox(height: RSpace.m),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final p in data.people)
+                  Padding(
+                    padding: const EdgeInsets.only(right: RSpace.m),
+                    child: _PersonChip(person: p),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
-        ),
+        ],
       ],
     );
   }
 }
 
+/// Campo de busca: abre a tela de busca. Mesma forma do RTextField
+/// (fundo bg/card, raio de campo, sem borda).
 class _SearchFieldButton extends StatelessWidget {
   const _SearchFieldButton();
 
@@ -147,53 +144,25 @@ class _SearchFieldButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Pressable(
       pressedScale: 0.99,
-      semanticLabel: 'Buscar empresas, pessoas e tópicos',
+      semanticLabel: context.tr('Buscar empresas, pessoas e tópicos'),
       onTap: Routes.openSearch,
       child: ExcludeSemantics(
         child: Container(
-          height: 44,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          height: RSize.minTap,
+          padding: const EdgeInsets.symmetric(horizontal: RSpace.m),
           decoration: BoxDecoration(color: RColors.bgCard, borderRadius: BorderRadius.circular(RRadius.field)),
           child: Row(
             children: [
-              const Icon(Icons.search, color: RColors.textSecondary, size: 20),
-              const SizedBox(width: 8),
-              Text(context.tr('Empresas, pessoas e tópicos'), style: RText.body.withColor(RColors.textSecondary)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TopicCard extends StatelessWidget {
-  const _TopicCard({required this.stat});
-  final TopicStat stat;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = stat.category;
-    return Pressable(
-      pressedScale: 0.97,
-      onTap: () => Routes.openTopic(c),
-      semanticLabel: '${c.label}, ${stat.today} hoje, ${stat.delta}',
-      child: ExcludeSemantics(
-        child: RCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  IconTile(icon: c.icon, color: c.color, size: 36),
-                  const Spacer(),
-                  Text(stat.delta, style: RText.caption1Emph.withColor(c.color)),
-                ],
+              const Icon(TablerIcons.search, color: RColors.textSecondary, size: 18),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  context.tr('Empresas, pessoas e tópicos'),
+                  style: RText.body.withColor(RColors.textSecondary),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-              const SizedBox(height: 22),
-              Text(c.label, style: RText.headline),
-              const SizedBox(height: 2),
-              Text(context.tr('{n} hoje', {'n': stat.today}), style: RText.footnote.withColor(RColors.textSecondary)),
             ],
           ),
         ),
@@ -202,10 +171,15 @@ class _TopicCard extends StatelessWidget {
   }
 }
 
+/// Linha do ranking: número grande à esquerda (o 1º em limão), título e
+/// quantas pessoas estão lendo. Sem cartão, separada por fio fino.
 class _TrendingRow extends StatelessWidget {
   const _TrendingRow({required this.rank, required this.item});
   final int rank;
   final TrendingItem item;
+
+  static const _rankWidth = 32.0;
+  static const textInset = _rankWidth + RSpace.s;
 
   @override
   Widget build(BuildContext context) {
@@ -216,26 +190,153 @@ class _TrendingRow extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 14),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(
-                width: 28,
+                width: _rankWidth,
                 child: Text(
                   '$rank',
-                  style: RText.title2.withColor(rank == 1 ? RColors.radar : RColors.textTertiary),
+                  style: RText.title2.copyWith(
+                    color: rank == 1 ? RColors.radar : RColors.textTertiary,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    height: 1.0,
+                  ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: RSpace.s),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(item.title, style: RText.subheadlineEmph, maxLines: 2, overflow: TextOverflow.ellipsis),
-                    const SizedBox(height: 2),
-                    Text(item.readers, style: RText.caption1.withColor(RColors.textSecondary)),
+                    const SizedBox(height: RSpace.xs),
+                    Row(
+                      children: [
+                        const Icon(TablerIcons.eye, color: RColors.textSecondary, size: 13),
+                        const SizedBox(width: RSpace.xs),
+                        Flexible(
+                          child: Text(
+                            item.readers,
+                            style: RText.caption1.withColor(RColors.textSecondary),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right, color: RColors.textTertiary, size: 20),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Linha de tópico dentro do cartão agrupado: ícone da categoria, nome,
+/// quantas notícias hoje e a variação (limão quando sobe).
+class _TopicRow extends StatelessWidget {
+  const _TopicRow({required this.stat});
+  final TopicStat stat;
+
+  static const _tile = 36.0;
+  static const textInset = _tile + RSpace.m;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = stat.category;
+    final today = context.tr('{n} hoje', {'n': stat.today});
+    return Pressable(
+      pressedScale: 0.99,
+      onTap: () => Routes.openTopic(c),
+      semanticLabel: '${c.label}, $today, ${stat.delta}',
+      child: ExcludeSemantics(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(
+              children: [
+                IconTile(icon: c.icon, color: c.color, size: _tile),
+                const SizedBox(width: RSpace.m),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(c.label, style: RText.body, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Text(today, style: RText.footnote.withColor(RColors.textSecondary)),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: RSpace.s),
+                _Delta(stat.delta),
+                const SizedBox(width: RSpace.xs),
+                const Icon(TablerIcons.chevron_right, color: RColors.textTertiary, size: 18),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Variação do tópico ("+12%"): limão com seta pra cima quando sobe, cinza
+/// com seta pra baixo quando cai, só o número quando fica igual.
+class _Delta extends StatelessWidget {
+  const _Delta(this.delta);
+  final String delta;
+
+  @override
+  Widget build(BuildContext context) {
+    final down = delta.startsWith('-');
+    final flat = RegExp(r'^[+-]?0+%?$').hasMatch(delta);
+    final color = flat ? RColors.textTertiary : (down ? RColors.textSecondary : RColors.radar);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (!flat) ...[
+          Icon(down ? TablerIcons.trending_down : TablerIcons.trending_up, color: color, size: 14),
+          const SizedBox(width: 3),
+        ],
+        Text(
+          delta,
+          style: RText.footnoteEmph.copyWith(color: color, fontFeatures: const [FontFeature.tabularFigures()]),
+        ),
+      ],
+    );
+  }
+}
+
+/// Pessoa em destaque: círculo com as iniciais e o nome curto embaixo.
+class _PersonChip extends StatelessWidget {
+  const _PersonChip({required this.person});
+  final Person person;
+
+  static const _size = 56.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Pressable(
+      onTap: () => Routes.openSearch(person.fullName),
+      semanticLabel: person.fullName,
+      child: ExcludeSemantics(
+        child: SizedBox(
+          width: _size + RSpace.l,
+          child: Column(
+            children: [
+              PersonAvatar(name: person.fullName, color: person.color, size: _size),
+              const SizedBox(height: 6),
+              Text(
+                person.shortName,
+                style: RText.caption1.withColor(RColors.textSecondary),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+              ),
             ],
           ),
         ),

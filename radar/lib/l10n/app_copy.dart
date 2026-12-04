@@ -359,6 +359,11 @@ const _translations = <String, (String, String)>{
     'Te avisaremos cuando haya una noticia confirmada.'
   ),
   'Pessoas em destaque': ('People in the news', 'Personas destacadas'),
+  'Ver ranking': ('See ranking', 'Ver ranking'),
+  'Buscar empresas, pessoas e tópicos': (
+    'Search companies, people and topics',
+    'Buscar empresas, personas y temas'
+  ),
   'Empresas, pessoas e tópicos': (
     'Companies, people, and topics',
     'Empresas, personas y temas'
