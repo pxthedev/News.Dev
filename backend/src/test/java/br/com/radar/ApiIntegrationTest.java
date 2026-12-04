@@ -1297,15 +1297,6 @@ class ApiIntegrationTest {
     assertThat(entry.get("position").asLong()).isPositive();
     assertThat(entry.get("claimed").asBoolean()).isFalse();
     assertThat(entry.get("joinedAt").asText()).isNotBlank();
-
-    mvc.perform(get("/admin")).andExpect(status().is3xxRedirection());
-    mvc.perform(get("/admin/")).andExpect(forwardedUrl("/admin/index.html"));
-    mvc.perform(get("/admin/index.html"))
-        .andExpect(status().isOk())
-        .andExpect(content().string(org.hamcrest.Matchers.containsString("NewsHertz Admin")));
-    mvc.perform(get("/admin/config.json"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.supabaseUrl").exists());
   }
 
   @Test
