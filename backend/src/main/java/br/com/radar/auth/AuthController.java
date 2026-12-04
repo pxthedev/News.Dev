@@ -15,12 +15,15 @@ public class AuthController {
   private final RecoveryService recovery;
   private final SocialAuthService social;
   private final br.com.radar.user.UserRepository users;
+  private final br.com.radar.waitlist.WaitlistService waitlist;
 
   public AuthController(
       AuthService service,
       RecoveryService recovery,
       SocialAuthService social,
-      br.com.radar.user.UserRepository users) {
+      br.com.radar.user.UserRepository users,
+      br.com.radar.waitlist.WaitlistService waitlist) {
+    this.waitlist = waitlist;
     this.recovery = recovery;
     this.social = social;
     this.users = users;
@@ -35,16 +38,17 @@ public class AuthController {
   @PostMapping("/register")
   @ResponseStatus(HttpStatus.CREATED)
   Tokens register(@Valid @RequestBody Register r) {
-    return service.register(r);
+    var tokens = service.register(r);
+    waitlist.grantIfWaitlisted(service.userIdForEmail(r.email()));
+    return tokens;
   }
 
   @PostMapping("/login")
   Tokens login(@Valid @RequestBody Login r, @AuthenticationPrincipal Jwt jwt) {
     var tokens = service.login(r);
-    if (jwt != null) {
-      String target = service.userIdForEmail(r.email());
-      users.mergeAnonymous(jwt.getSubject(), target);
-    }
+    String target = service.userIdForEmail(r.email());
+    if (jwt != null) users.mergeAnonymous(jwt.getSubject(), target);
+    waitlist.grantIfWaitlisted(target);
     return tokens;
   }
 
@@ -62,7 +66,9 @@ public class AuthController {
   @PostMapping("/upgrade")
   @ResponseStatus(HttpStatus.CREATED)
   Tokens upgrade(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody Register r) {
-    return service.upgrade(jwt.getSubject(), r);
+    var tokens = service.upgrade(jwt.getSubject(), r);
+    waitlist.grantIfWaitlisted(jwt.getSubject());
+    return tokens;
   }
 
   @PostMapping("/supabase")

@@ -17,8 +17,13 @@ public class DeliveryQueue {
   }
 
   public void email(Transaction tx, String id, String to, String subject, String body) {
-    tx.create(
-        store.doc("outbox", id),
+    email(tx, id, to, subject, body, null);
+  }
+
+  /** Email com versão HTML opcional (usada quando o envio é pelo Resend). */
+  public void email(
+      Transaction tx, String id, String to, String subject, String body, String html) {
+    var data =
         map(
             "kind",
             "email",
@@ -35,7 +40,9 @@ public class DeliveryQueue {
             "availableAt",
             time(Instant.now()),
             "expiresAt",
-            time(Instant.now().plus(Duration.ofDays(1)))));
+            time(Instant.now().plus(Duration.ofDays(1))));
+    if (html != null) data.put("html", html);
+    tx.create(store.doc("outbox", id), data);
   }
 
   public void push(String id, String user, String title, String body, String link) {

@@ -803,6 +803,7 @@ class UserProfile {
     this.accentColor,
     this.admin = false,
     this.verified = false,
+    this.founderNumber,
   });
   final String id;
   final String name;
@@ -820,6 +821,9 @@ class UserProfile {
   /// Selo verde de conta verificada.
   final bool verified;
 
+  /// Número do selo de fundador (lista de espera da Comunidade), se houver.
+  final int? founderNumber;
+
   factory UserProfile.fromJson(Json j) {
     final raw = j.strOrNull('avatarBase64');
     return UserProfile(
@@ -836,6 +840,7 @@ class UserProfile {
       accentColor: j.strOrNull('accentColor'),
       admin: j.boolean('admin'),
       verified: j.boolean('verified'),
+      founderNumber: j.boolean('founder') ? j.intOrNull('founderNumber') : null,
     );
   }
 }

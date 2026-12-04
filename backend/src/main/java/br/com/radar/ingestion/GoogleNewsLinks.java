@@ -69,7 +69,7 @@ public class GoogleNewsLinks {
                               + id.get()
                               + "?hl=pt-BR&gl=BR&ceid=BR:pt-419"))
                   .timeout(Duration.ofSeconds(10))
-                  .header("User-Agent", "Mozilla/5.0 (compatible; news.dev-reader/1.0)")
+                  .header("User-Agent", "Mozilla/5.0 (compatible; NewsHertz-reader/1.0)")
                   .GET()
                   .build(),
               HttpResponse.BodyHandlers.ofString());
@@ -82,7 +82,7 @@ public class GoogleNewsLinks {
               HttpRequest.newBuilder(BATCH)
                   .timeout(Duration.ofSeconds(10))
                   .header("Content-Type", "application/x-www-form-urlencoded;charset=UTF-8")
-                  .header("User-Agent", "Mozilla/5.0 (compatible; news.dev-reader/1.0)")
+                  .header("User-Agent", "Mozilla/5.0 (compatible; NewsHertz-reader/1.0)")
                   .POST(
                       HttpRequest.BodyPublishers.ofString(
                           "f.req="

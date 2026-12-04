@@ -56,8 +56,8 @@ try {
         & flutter build apk --release --no-pub @supabaseArgs "--dart-define=RADAR_API_URL=$buildApiUrl"
         if ($LASTEXITCODE -ne 0) { throw "Falha ao gerar APK $variant." }
         $fileName = if ($variant -eq 'hosted') {
-            "news.dev-$($endpoint.IdnHost).apk"
-        } else { "news.dev-$variant.apk" }
+            "NewsHertz-$($endpoint.IdnHost).apk"
+        } else { "NewsHertz-$variant.apk" }
         $destination = Join-Path $outputRoot $fileName
         Copy-Item -LiteralPath 'build/app/outputs/flutter-apk/app-release.apk' -Destination $destination -Force
         $hash = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash.ToLowerInvariant()

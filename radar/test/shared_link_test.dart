@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:radar/routes.dart';
 
 void main() {
-  test('opens only valid news.dev article links', () {
+  test('opens only valid NewsHertz article links', () {
     final https =
         Routes.fromUri(Uri.parse('https://appnewsai.discloud.app/m/rss-123'));
     final fallback =

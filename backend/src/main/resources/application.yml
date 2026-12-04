@@ -76,9 +76,16 @@ radar:
     webhook-secret: ${PUSH_WEBHOOK_SECRET:}
   mail:
     from: ${MAIL_FROM:radar@localhost}
+    # Com a chave do Resend, os emails saem pela API do Resend em vez do SMTP.
+    resend-api-key: ${RESEND_API_KEY:}
     reset-url: ${PASSWORD_RESET_URL:radar://recuperar-senha}
   delivery:
     enabled: ${DELIVERY_ENABLED:false}
+  waitlist:
+    # Vagas de fundador na lista de espera da Comunidade.
+    limit: ${WAITLIST_LIMIT:1000}
+    # Link do botão "Baixar o app" no email de boas-vindas.
+    app-url: ${WAITLIST_APP_URL:}
   ingestion:
     enabled: ${INGESTION_ENABLED:false}
     allowed-hosts: ${RSS_ALLOWED_HOSTS:}

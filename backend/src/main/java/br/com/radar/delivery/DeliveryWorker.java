@@ -22,6 +22,7 @@ public class DeliveryWorker {
   private final PushSender push;
   private final String from;
   private final JsonStore json;
+  private final ResendClient resend;
 
   public DeliveryWorker(
       PostgresStore store,
@@ -29,6 +30,7 @@ public class DeliveryWorker {
       JavaMailSender mail,
       PushSender push,
       JsonStore json,
+      ResendClient resend,
       @Value("${radar.mail.from}") String from) {
     this.store = store;
     this.queue = queue;
@@ -36,6 +38,7 @@ public class DeliveryWorker {
     this.push = push;
     this.from = from;
     this.json = json;
+    this.resend = resend;
   }
 
   @Scheduled(fixedDelayString = "${radar.delivery.delay-ms:15000}")
@@ -53,10 +56,27 @@ public class DeliveryWorker {
         var current = store.get(doc.getReference());
         try {
           if (instant(current.getInstant("expiresAt")).isBefore(Instant.now())) {
-            await(doc.getReference().update(map("state", "expired", "body", FieldValue.delete())));
+            await(
+                doc.getReference()
+                    .update(
+                        map(
+                            "state",
+                            "expired",
+                            "body",
+                            FieldValue.delete(),
+                            "html",
+                            FieldValue.delete())));
             continue;
           }
-          if ("email".equals(current.getString("kind"))) {
+          if ("email".equals(current.getString("kind")) && resend.configured()) {
+            resend.send(
+                current.getId(),
+                from,
+                current.getString("to"),
+                current.getString("subject"),
+                current.getString("body"),
+                current.getString("html"));
+          } else if ("email".equals(current.getString("kind"))) {
             var message = new SimpleMailMessage();
             message.setFrom(from);
             message.setTo(current.getString("to"));
@@ -84,6 +104,8 @@ public class DeliveryWorker {
                           "state",
                           "sent",
                           "body",
+                          FieldValue.delete(),
+                          "html",
                           FieldValue.delete(),
                           "sentAt",
                           time(Instant.now()))));

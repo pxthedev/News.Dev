@@ -1,4 +1,4 @@
-# news.dev com Docker
+# NewsHertz com Docker
 
 O pacote inclui o frontend Flutter Web, o backend Java e o PostgreSQL.
 O banco é criado localmente e o backend aplica o schema ao iniciar.
@@ -22,7 +22,7 @@ O primeiro build baixa as dependências e as imagens.
    ```
 
 3. Execute `docker compose up --build -d`.
-4. Abra [news.dev](http://localhost:3000/) e crie uma conta com e-mail e senha.
+4. Abra [NewsHertz](http://localhost:3000/) e crie uma conta com e-mail e senha.
    A primeira coleta de notícias começa quando a API sobe.
    Esta instalação local oferece login com e-mail e senha.
 

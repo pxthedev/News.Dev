@@ -69,7 +69,11 @@ public class UserRepository {
         "admin",
         "ADMIN".equals(u.getString("role")),
         "verified",
-        Boolean.TRUE.equals(u.getBoolean("verified")));
+        Boolean.TRUE.equals(u.getBoolean("verified")),
+        "founder",
+        Boolean.TRUE.equals(u.getBoolean("founder")),
+        "founderNumber",
+        u.getLong("founderNumber"));
   }
 
   public Map<String, Object> updateProfile(String user, ProfileUpdate profile) {
