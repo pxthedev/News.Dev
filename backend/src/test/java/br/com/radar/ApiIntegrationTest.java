@@ -25,7 +25,8 @@ import org.springframework.test.web.servlet.*;
       "spring.datasource.url=${TEST_DATABASE_URL:jdbc:postgresql://127.0.0.1:15432/fionova_test}",
       "spring.datasource.username=${TEST_DATABASE_USER:postgres}",
       "spring.datasource.password=${TEST_DATABASE_PASSWORD:}",
-      "springdoc.api-docs.enabled=true"
+      "springdoc.api-docs.enabled=true",
+      "radar.web.dir=target/test-web"
     })
 @AutoConfigureMockMvc
 @org.springframework.test.context.ContextConfiguration(
@@ -1245,5 +1246,19 @@ class ApiIntegrationTest {
         .andExpect(status().isNoContent());
     var signedIn = postJson("/v1/auth/login", Map.of("email", email, "password", "Senha123"), 200);
     assertThat(id(signedIn.get("token").asText())).isEqualTo(userId);
+  }
+
+  @Test
+  void webAppIsServedUnderAppWithoutSignIn() throws Exception {
+    var dir = java.nio.file.Path.of("target/test-web");
+    java.nio.file.Files.createDirectories(dir);
+    java.nio.file.Files.writeString(dir.resolve("index.html"), "<title>NewsHertz</title>");
+    mvc.perform(get("/app")).andExpect(status().is3xxRedirection());
+    mvc.perform(get("/app/")).andExpect(status().isOk());
+    mvc.perform(get("/app/index.html"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("NewsHertz")))
+        .andExpect(header().string("Cache-Control", "no-cache"));
+    mvc.perform(get("/v1/me")).andExpect(status().isUnauthorized());
   }
 }

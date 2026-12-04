@@ -95,7 +95,10 @@ class SupabaseBridge {
     try {
       final launched = await auth.signInWithOAuth(
         apple ? OAuthProvider.apple : OAuthProvider.google,
-        redirectTo: kIsWeb ? Uri.base.origin : 'radar://auth-callback',
+        // Na web, volta para o endereço onde o app está (ex.: /app/ na Discloud).
+        redirectTo: kIsWeb
+            ? Uri.base.origin + Uri.base.path
+            : 'radar://auth-callback',
       );
       if (!launched) {
         throw const RepoException('Não foi possível abrir o login.');

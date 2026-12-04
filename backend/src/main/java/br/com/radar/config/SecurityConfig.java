@@ -89,6 +89,8 @@ public class SecurityConfig {
                     .requestMatchers(
                         org.springframework.http.HttpMethod.GET,
                         "/m/*",
+                        "/app",
+                        "/app/**",
                         "/.well-known/assetlinks.json")
                     .permitAll()
                     .requestMatchers(
