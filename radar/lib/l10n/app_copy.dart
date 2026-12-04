@@ -157,6 +157,16 @@ const _translations = <String, (String, String)>{
     'Todavía no hay comentarios.'
   ),
   'Ver mais comentários': ('Load more comments', 'Ver más comentarios'),
+  'Comece a conversa: conte o que achou da notícia.': (
+    'Start the conversation: share what you thought of the story.',
+    'Empieza la conversación: cuenta qué te pareció la noticia.'
+  ),
+  'Fonte': ('Source', 'Fuente'),
+  'Mais {n} fontes': ('{n} more sources', '{n} fuentes más'),
+  'Ver todas as fontes': ('See all sources', 'Ver todas las fuentes'),
+  'Abrir {name}': ('Open {name}', 'Abrir {name}'),
+  'Confirmada': ('Confirmed', 'Confirmada'),
+  'Não confirmada': ('Unconfirmed', 'Sin confirmar'),
   'Leitor': ('Reader', 'Lector'),
   'Excluir': ('Delete', 'Eliminar'),
   'Excluir comentário': ('Delete comment', 'Eliminar comentario'),

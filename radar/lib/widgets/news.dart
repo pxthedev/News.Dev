@@ -11,6 +11,7 @@ import '../data/api/http_repository.dart';
 import '../state/app_state.dart';
 import '../routes.dart';
 import '../theme/tokens.dart';
+import 'conversation.dart' show SourceStack;
 import 'primitives.dart';
 
 class NewsHeadline extends StatelessWidget {
@@ -262,10 +263,8 @@ class NewsRow extends StatelessWidget {
                         style: RText.headline,
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis),
-                    const SizedBox(height: 4),
-                    Text(article.sourcesLabel,
-                        style: RText.footnote.withColor(RColors.textSecondary),
-                        maxLines: 1),
+                    const SizedBox(height: 6),
+                    SourcesLine(article: article),
                   ],
                 ),
               ),
@@ -276,6 +275,34 @@ class NewsRow extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// De onde veio a notícia, no card: os veículos empilhados (logo ou letra)
+/// seguidos de "The Verge, Wired +6".
+class SourcesLine extends StatelessWidget {
+  const SourcesLine({super.key, required this.article});
+
+  final Article article;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = article.sourcesLabel;
+    if (label.isEmpty) return const SizedBox.shrink();
+    return Row(
+      children: [
+        if (article.sources.isNotEmpty) ...[
+          SourceStack(sources: article.sources, size: 16),
+          const SizedBox(width: RSpace.s),
+        ],
+        Flexible(
+          child: Text(label,
+              style: RText.footnote.withColor(RColors.textSecondary),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis),
+        ),
+      ],
     );
   }
 }
