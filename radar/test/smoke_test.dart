@@ -143,24 +143,27 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
+    // Os botões do redesign são ícones: enviar (seta) e curtir (coração). O nome de cada
+    // ação fica no rótulo de acessibilidade, que é o que o leitor de tela anuncia.
+    final semantics = tester.ensureSemantics();
     await tester.enterText(find.byType(TextField), 'Boa análise!');
     await tester.pump();
-    await tester.tap(find.text('Publicar comentário'));
+    await tester.tap(find.bySemanticsLabel('Publicar comentário'));
     await tester.pumpAndSettle();
     expect(find.text('Boa análise!'), findsOneWidget);
     final page = await repo.articleComments('nvidia-fabrica');
     expect(page.items.single.body, 'Boa análise!');
-    await tester.tap(find.text('Curtir · 0'));
+    await tester.tap(find.bySemanticsLabel('Curtir · 0'));
     await tester.pumpAndSettle();
-    expect(find.text('Descurtir · 1'), findsOneWidget);
-    await tester.tap(find.text('Descurtir · 1'));
+    expect(find.bySemanticsLabel('Descurtir · 1'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Descurtir · 1'));
     await tester.pumpAndSettle();
-    expect(find.text('Curtir · 0'), findsOneWidget);
+    expect(find.bySemanticsLabel('Curtir · 0'), findsOneWidget);
     await tester.tap(find.text('Responder'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Também concordo.');
     await tester.pump();
-    final publishReply = find.text('Publicar resposta');
+    final publishReply = find.bySemanticsLabel('Publicar resposta');
     await tester.ensureVisible(publishReply);
     await tester.tap(publishReply);
     await tester.pumpAndSettle();
@@ -168,6 +171,7 @@ void main() {
     final replies = await repo.articleComments('nvidia-fabrica',
         parentId: page.items.single.id);
     expect(replies.items.single.body, 'Também concordo.');
+    semantics.dispose();
     await tester.pumpWidget(const SizedBox());
     state.dispose();
   });
