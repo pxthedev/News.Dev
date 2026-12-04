@@ -157,6 +157,16 @@ const _translations = <String, (String, String)>{
     'Todavía no hay comentarios.'
   ),
   'Ver mais comentários': ('Load more comments', 'Ver más comentarios'),
+  'Comece a conversa: conte o que achou da notícia.': (
+    'Start the conversation: share what you thought of the story.',
+    'Empieza la conversación: cuenta qué te pareció la noticia.'
+  ),
+  'Fonte': ('Source', 'Fuente'),
+  'Mais {n} fontes': ('{n} more sources', '{n} fuentes más'),
+  'Ver todas as fontes': ('See all sources', 'Ver todas las fuentes'),
+  'Abrir {name}': ('Open {name}', 'Abrir {name}'),
+  'Confirmada': ('Confirmed', 'Confirmada'),
+  'Não confirmada': ('Unconfirmed', 'Sin confirmar'),
   'Leitor': ('Reader', 'Lector'),
   'Excluir': ('Delete', 'Eliminar'),
   'Excluir comentário': ('Delete comment', 'Eliminar comentario'),
@@ -349,6 +359,11 @@ const _translations = <String, (String, String)>{
     'Te avisaremos cuando haya una noticia confirmada.'
   ),
   'Pessoas em destaque': ('People in the news', 'Personas destacadas'),
+  'Ver ranking': ('See ranking', 'Ver ranking'),
+  'Buscar empresas, pessoas e tópicos': (
+    'Search companies, people and topics',
+    'Buscar empresas, personas y temas'
+  ),
   'Empresas, pessoas e tópicos': (
     'Companies, people, and topics',
     'Empresas, personas y temas'
@@ -560,4 +575,32 @@ const _translations = <String, (String, String)>{
     'Choose a JPG or PNG image up to 256 KB.',
     'Elige una imagen JPG o PNG de hasta 256 KB.',
   ),
+  // Editar perfil
+  'Título': ('Headline', 'Titular'),
+  'Ex.: Dev mobile, Jornalista': ('E.g. Mobile dev, Journalist', 'Ej.: Dev móvil, Periodista'),
+  'Pronomes': ('Pronouns', 'Pronombres'),
+  'ele/dele': ('he/him', 'él'),
+  'Localização': ('Location', 'Ubicación'),
+  'Cidade, estado': ('City, state', 'Ciudad, región'),
+  'Site ou link': ('Website or link', 'Sitio o enlace'),
+  'Informe um site válido.': ('Enter a valid website.', 'Introduce un sitio válido.'),
+  'Cor de destaque': ('Accent color', 'Color de acento'),
+  'COR DE DESTAQUE': ('ACCENT COLOR', 'COLOR DE ACENTO'),
+  'PERFIL': ('PROFILE', 'PERFIL'),
+  'DETALHES': ('DETAILS', 'DETALLES'),
+  'Verde': ('Green', 'Verde'),
+  'Azul': ('Blue', 'Azul'),
+  'Roxo': ('Purple', 'Morado'),
+  'Laranja': ('Orange', 'Naranja'),
+  'Vermelho': ('Red', 'Rojo'),
+  'Ciano': ('Cyan', 'Cian'),
+  'Rosa': ('Pink', 'Rosa'),
+  'Seu nome': ('Your name', 'Tu nombre'),
+  'Como você quer aparecer': ('How you want to appear', 'Cómo quieres aparecer'),
+  'Conte em poucas palavras o que você faz ou acompanha.': ('In a few words, what you do or follow.', 'En pocas palabras, qué haces o sigues.'),
+  'JPG ou PNG de até 256 KB.': ('JPG or PNG up to 256 KB.', 'JPG o PNG de hasta 256 KB.'),
+  'Foto do perfil': ('Profile photo', 'Foto de perfil'),
+  'A mudança vale quando você salvar.': ('The change applies when you save.', 'El cambio se aplica al guardar.'),
+  'Escolher outra foto': ('Choose another photo', 'Elegir otra foto'),
+  'Salvando…': ('Saving…', 'Guardando…'),
 };

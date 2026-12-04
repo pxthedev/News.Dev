@@ -15,6 +15,7 @@ import '../widgets/primitives.dart';
 import '../widgets/news.dart' show CategoryArt, CoverImage;
 import '../l10n/app_copy.dart';
 import '../widgets/article_comments.dart';
+import '../widgets/conversation.dart' show SourceAvatar;
 import 'full_article_screen.dart';
 import '../services/article_text.dart';
 import '../widgets/hidden_article_reader.dart';
@@ -425,29 +426,10 @@ class _ArticleScreenState extends State<ArticleScreen> {
                 const SizedBox(height: 20),
                 ConfirmReadButton(articleId: article.id),
                 if (article.sources.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  Text(context.tr('Fontes'), style: RText.headline),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final s in article.sources)
-                        if (Uri.tryParse(s.url) case final url?
-                            when (url.scheme == 'https' ||
-                                    url.scheme == 'http') &&
-                                url.host.isNotEmpty &&
-                                url.userInfo.isEmpty)
-                          RChip(s.name, onTap: () => _openReadingLink(url))
-                        else
-                          RChip(s.name),
-                      if (article.sourceCount > article.sources.length)
-                        RChip(
-                            '+${article.sourceCount - article.sources.length}'),
-                    ],
-                  ),
+                  const SizedBox(height: RSpace.xl + RSpace.s),
+                  _SourcesCard(article: article, onOpen: _openReadingLink),
                 ],
-                const SizedBox(height: 12),
+                const SizedBox(height: RSpace.xl + RSpace.l),
                 ArticleComments(
                     key: ValueKey(article.id), articleId: article.id),
                 SizedBox(height: 32 + bottom),
@@ -572,6 +554,235 @@ class _SynopsisCard extends StatelessWidget {
           Text(text, style: RText.body.copyWith(height: 1.5)),
         ],
       ),
+    );
+  }
+}
+
+/// De onde veio a notícia: um veículo por linha (logo ou letra, nome e site),
+/// com a contagem total no título. Com muitas fontes, mostra as três
+/// primeiras e "Ver todas"; as que não vieram na lista ficam como "+N" no fim.
+class _SourcesCard extends StatefulWidget {
+  const _SourcesCard({required this.article, required this.onOpen});
+
+  final Article article;
+  final ValueChanged<Uri> onOpen;
+
+  @override
+  State<_SourcesCard> createState() => _SourcesCardState();
+}
+
+class _SourcesCardState extends State<_SourcesCard> {
+  static const _collapsed = 3;
+  static const _avatar = 36.0;
+  static const _indent = RSpace.l + _avatar + RSpace.m;
+  bool _all = false;
+
+  /// Só abre links http(s) sem usuário/senha embutidos.
+  static Uri? _link(Source source) {
+    final url = Uri.tryParse(source.url);
+    if (url == null ||
+        !(url.scheme == 'https' || url.scheme == 'http') ||
+        url.host.isEmpty ||
+        url.userInfo.isNotEmpty) {
+      return null;
+    }
+    return url;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final article = widget.article;
+    final sources = article.sources;
+    final total = math.max(article.sourceCount, sources.length);
+    // Uma linha a mais que o limite não vale um "Ver todas".
+    final folds = !_all && sources.length > _collapsed + 1;
+    final shown = folds ? sources.take(_collapsed).toList() : sources;
+    final rest = total - shown.length;
+    return RCard(
+      padding: EdgeInsets.zero,
+      child: AnimatedSize(
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topCenter,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  RSpace.l, RSpace.l, RSpace.l, RSpace.xs),
+              child: Row(
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(context.tr(total == 1 ? 'Fonte' : 'Fontes'),
+                        style: RText.headline),
+                  ),
+                  const SizedBox(width: RSpace.s),
+                  if (total > 1)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: RSpace.s, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: RColors.bgElevated,
+                        borderRadius: BorderRadius.circular(RRadius.pill),
+                      ),
+                      child: Text('$total',
+                          style: RText.caption1Emph
+                              .withColor(RColors.textSecondary)),
+                    ),
+                  const Spacer(),
+                  if (article.confirmed && total > 1)
+                    const TintPill('Confirmada', icon: Icons.check_rounded)
+                  else if (!article.confirmed)
+                    const TintPill('Não confirmada',
+                        icon: Icons.warning_amber_rounded,
+                        color: RColors.orange),
+                ],
+              ),
+            ),
+            for (var i = 0; i < shown.length; i++) ...[
+              if (i > 0) const HairlineDivider(indent: _indent),
+              _SourceRow(
+                source: shown[i],
+                link: _link(shown[i]),
+                avatar: _avatar,
+                onOpen: widget.onOpen,
+              ),
+            ],
+            if (rest > 0) ...[
+              const HairlineDivider(indent: _indent),
+              _MoreSources(
+                count: rest,
+                size: _avatar,
+                onTap: folds ? () => setState(() => _all = true) : null,
+              ),
+            ],
+            const SizedBox(height: RSpace.xs),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Última linha do card: "+9 · Ver todas as fontes" (abre a lista) ou
+/// "+6 · Mais 6 fontes" (as que o backend só contou).
+class _MoreSources extends StatelessWidget {
+  const _MoreSources({required this.count, required this.size, this.onTap});
+
+  final int count;
+  final double size;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = onTap == null
+        ? context.tr('Mais {n} fontes', {'n': count})
+        : context.tr('Ver todas as fontes');
+    final row = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: RSize.button + 8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+            horizontal: RSpace.l, vertical: RSpace.m),
+        child: Row(
+          children: [
+            Container(
+              width: size,
+              height: size,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: RColors.bgElevated,
+                borderRadius: BorderRadius.circular(size * 0.28),
+              ),
+              child: Text('+$count',
+                  style: RText.footnoteEmph.withColor(RColors.textSecondary)),
+            ),
+            const SizedBox(width: RSpace.m),
+            Expanded(
+              child: Text(label,
+                  style: onTap == null
+                      ? RText.subheadline.withColor(RColors.textSecondary)
+                      : RText.subheadlineEmph.withColor(RColors.radar)),
+            ),
+            if (onTap != null)
+              const Icon(Icons.keyboard_arrow_down_rounded,
+                  size: 22, color: RColors.radar),
+          ],
+        ),
+      ),
+    );
+    if (onTap == null) {
+      return Semantics(label: label, excludeSemantics: true, child: row);
+    }
+    return Pressable(
+      onTap: onTap,
+      pressedScale: 0.98,
+      semanticLabel: label,
+      child: ExcludeSemantics(child: row),
+    );
+  }
+}
+
+class _SourceRow extends StatelessWidget {
+  const _SourceRow({
+    required this.source,
+    required this.link,
+    required this.avatar,
+    required this.onOpen,
+  });
+
+  final Source source;
+  final Uri? link;
+  final double avatar;
+  final ValueChanged<Uri> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = link;
+    final host = url?.host.replaceFirst(RegExp(r'^www\.'), '');
+    final row = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: RSize.button + 8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+            horizontal: RSpace.l, vertical: RSpace.m),
+        child: Row(
+          children: [
+            SourceAvatar(source: source, size: avatar),
+            const SizedBox(width: RSpace.m),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(source.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: RText.subheadlineEmph),
+                  if (host != null && host.isNotEmpty)
+                    Text(host,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: RText.footnote.withColor(RColors.textSecondary)),
+                ],
+              ),
+            ),
+            if (url != null) ...[
+              const SizedBox(width: RSpace.s),
+              const Icon(Icons.north_east_rounded,
+                  size: 18, color: RColors.textTertiary),
+            ],
+          ],
+        ),
+      ),
+    );
+    if (url == null) {
+      return Semantics(label: source.name, excludeSemantics: true, child: row);
+    }
+    return Pressable(
+      onTap: () => onOpen(url),
+      pressedScale: 0.98,
+      semanticLabel: context.tr('Abrir {name}', {'name': source.name}),
+      child: ExcludeSemantics(child: row),
     );
   }
 }
