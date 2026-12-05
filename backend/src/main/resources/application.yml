@@ -1,6 +1,11 @@
 spring:
   application:
     name: fionova-api
+  threads:
+    virtual:
+      # Uma virtual thread por requisição (Java 21): esperar banco, Gemini ou RSS não prende
+      # thread do sistema, então muito mais leitores simultâneos cabem na mesma RAM.
+      enabled: ${VIRTUAL_THREADS:true}
   task:
     scheduling:
       # Coleta RSS, sinopses e Google News rodam em paralelo; com 1 thread uma trava as outras.
@@ -119,14 +124,26 @@ radar:
   security:
     secret: ${JWT_SECRET}
     issuer: radar-api
-    access-seconds: 3600
-    anonymous-seconds: 2592000
-    refresh-days: 30
+    # Validade do JWT de acesso. Toda requisição confere a sessão no banco (com cache curto),
+    # então logout e troca de senha valem na hora mesmo com um acesso mais longo.
+    access-seconds: ${ACCESS_SECONDS:14400}
+    anonymous-seconds: ${ANONYMOUS_ACCESS_SECONDS:2592000}
+    # Dias sem abrir o app até a sessão expirar (renovado a cada uso).
+    refresh-days: ${REFRESH_DAYS:90}
+    # Teto desde o login, mesmo com uso contínuo. 0 = sem teto.
+    session-max-days: ${SESSION_MAX_DAYS:365}
+    # Cache das sessões já conferidas: evita uma consulta ao banco por requisição.
+    session-cache-seconds: ${SESSION_CACHE_SECONDS:30}
+    # Aceita JWT HS256 emitidos antes do HS512, até expirarem. Desligue 30 dias após o deploy.
+    accept-legacy-jwt: ${ACCEPT_LEGACY_JWT:true}
     # Repetir a troca do refresh token nesse intervalo devolve o mesmo sucessor (rede instável).
     refresh-reuse-seconds: ${REFRESH_REUSE_SECONDS:600}
     # Por IP real do leitor, por minuto, nas rotas POST /v1/auth/* e /v1/waitlist.
     auth-requests-per-minute: ${AUTH_RATE_LIMIT:120}
     cors-origins: ${CORS_ORIGINS:http://localhost:3000}
+  cache:
+    # Home, tópicos e Explorar: agregados iguais para todos, recalculados no máximo a cada N s.
+    content-seconds: ${CONTENT_CACHE_SECONDS:60}
   bootstrap:
     admin-email: ${ADMIN_EMAIL:}
     admin-password: ${ADMIN_PASSWORD:}

@@ -117,12 +117,28 @@ public class PostgresStore {
               HttpStatus.SERVICE_UNAVAILABLE,
               "storage_busy",
               "O banco está ocupado. Tente novamente.");
+        backoff(attempt);
       } catch (DuplicateKeyException e) {
         throw new ApiException(
             HttpStatus.CONFLICT,
             "data_conflict",
             "Esse registro já existe. Atualize e tente novamente.");
       }
+    }
+  }
+
+  /**
+   * Espera crescente e aleatória antes de repetir uma transação SERIALIZABLE que conflitou. Sem a
+   * espera, as transações que conflitaram voltam juntas e conflitam de novo (picos de login).
+   */
+  private static void backoff(int attempt) {
+    long ceiling = 10L << attempt; // 10, 20, 40, 80 ms
+    try {
+      Thread.sleep(ThreadLocalRandom.current().nextLong(ceiling / 2, ceiling + 1));
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new ApiException(
+          HttpStatus.SERVICE_UNAVAILABLE, "storage_busy", "O banco está ocupado. Tente novamente.");
     }
   }
 
@@ -153,6 +169,11 @@ public class PostgresStore {
 
   public static <T> T await(CompletableFuture<T> result) {
     return result.join();
+  }
+
+  /** Instante no formato gravado no JSON (ISO-8601 UTC, 9 casas): ordena como texto. */
+  public static String text(Instant instant) {
+    return CLOCK.format(instant);
   }
 
   public static Instant time(Instant instant) {

@@ -74,20 +74,25 @@ public class RecoveryService {
   public void reset(String token, String password) {
     AuthService.validatePassword(password);
     String encoded = passwords.encode(password);
-    store.transaction(
-        tx -> {
-          var ref = store.doc("passwordResets", hash(token));
-          var reset = await(tx.get(ref));
-          if (!reset.exists() || !instant(reset.getInstant("expiresAt")).isAfter(Instant.now()))
-            throw ApiException.invalid("Esse link expirou. Solicite outro email de recuperação.");
-          var userRef = users.userRef(reset.getString("userId"));
-          var user = await(tx.get(userRef));
-          if (!user.exists()
-              || IdentityRepository.version(user) != IdentityRepository.version(reset))
-            throw ApiException.invalid("Esse link já foi utilizado. Solicite outro email.");
-          tx.update(userRef, map("passwordHash", encoded, "authVersion", FieldValue.increment(1)));
-          tx.delete(ref);
-          return null;
-        });
+    String owner =
+        store.transaction(
+            tx -> {
+              var ref = store.doc("passwordResets", hash(token));
+              var reset = await(tx.get(ref));
+              if (!reset.exists() || !instant(reset.getInstant("expiresAt")).isAfter(Instant.now()))
+                throw ApiException.invalid(
+                    "Esse link expirou. Solicite outro email de recuperação.");
+              var userRef = users.userRef(reset.getString("userId"));
+              var user = await(tx.get(userRef));
+              if (!user.exists()
+                  || IdentityRepository.version(user) != IdentityRepository.version(reset))
+                throw ApiException.invalid("Esse link já foi utilizado. Solicite outro email.");
+              tx.update(
+                  userRef, map("passwordHash", encoded, "authVersion", FieldValue.increment(1)));
+              tx.delete(ref);
+              return userRef.getId();
+            });
+    // A versão nova de credenciais derruba as sessões antigas; o cache não pode segurá-las.
+    users.forgetUser(owner);
   }
 }

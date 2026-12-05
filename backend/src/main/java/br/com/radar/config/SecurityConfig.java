@@ -3,10 +3,12 @@ package br.com.radar.config;
 import br.com.radar.auth.IdentityRepository;
 import br.com.radar.common.Errors;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.nimbusds.jose.jwk.source.ImmutableSecret;
-import java.nio.charset.StandardCharsets;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.OctetSequenceKey;
+import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
+import com.nimbusds.jwt.JWTParser;
 import java.util.*;
-import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.*;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -31,23 +33,32 @@ public class SecurityConfig {
   }
 
   @Bean
-  SecretKeySpec jwtKey(@Value("${radar.security.secret}") String secret) {
-    if (secret.getBytes(StandardCharsets.UTF_8).length < 32)
-      throw new IllegalStateException("JWT_SECRET precisa ter pelo menos 32 bytes");
-    return new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+  TokenKeys tokenKeys(@Value("${radar.security.secret}") String secret) {
+    return new TokenKeys(secret);
   }
 
+  /** JWT de acesso assinado com HS512 e a chave derivada atual ({@code kid} = v2). */
   @Bean
-  JwtEncoder encoder(SecretKeySpec key) {
-    return new NimbusJwtEncoder(new ImmutableSecret<>(key));
+  JwtEncoder encoder(TokenKeys keys) {
+    var jwk =
+        new OctetSequenceKey.Builder(keys.access())
+            .keyID(TokenKeys.KEY_ID)
+            .algorithm(JWSAlgorithm.HS512)
+            .build();
+    return new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(jwk)));
   }
 
+  /**
+   * Confere HS512 com a chave derivada. Tokens HS256 emitidos antes desta versão seguem aceitos até
+   * expirarem ({@code radar.security.accept-legacy-jwt}); qualquer outro algoritmo é recusado.
+   * Assinatura, emissor, validade e sessão ativa são checados em todos.
+   */
   @Bean
   JwtDecoder decoder(
-      SecretKeySpec key,
+      TokenKeys keys,
       IdentityRepository identities,
-      @Value("${radar.security.issuer}") String issuer) {
-    var decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
+      @Value("${radar.security.issuer}") String issuer,
+      @Value("${radar.security.accept-legacy-jwt:true}") boolean acceptLegacy) {
     OAuth2TokenValidator<Jwt> session =
         jwt -> {
           String sid = jwt.getClaimAsString("sid");
@@ -57,10 +68,31 @@ public class SecurityConfig {
               ? OAuth2TokenValidatorResult.success()
               : invalid();
         };
-    decoder.setJwtValidator(
+    OAuth2TokenValidator<Jwt> validator =
         new DelegatingOAuth2TokenValidator<>(
-            JwtValidators.createDefaultWithIssuer(issuer), session));
-    return decoder;
+            JwtValidators.createDefaultWithIssuer(issuer), session);
+    var current =
+        NimbusJwtDecoder.withSecretKey(keys.access()).macAlgorithm(MacAlgorithm.HS512).build();
+    current.setJwtValidator(validator);
+    NimbusJwtDecoder legacy = null;
+    if (acceptLegacy) {
+      legacy =
+          NimbusJwtDecoder.withSecretKey(keys.legacy()).macAlgorithm(MacAlgorithm.HS256).build();
+      legacy.setJwtValidator(validator);
+    }
+    var previous = legacy;
+    return token -> {
+      String algorithm;
+      try {
+        var header = JWTParser.parse(token).getHeader();
+        algorithm = header.getAlgorithm() == null ? "" : header.getAlgorithm().getName();
+      } catch (java.text.ParseException e) {
+        throw new BadJwtException("Token malformado", e);
+      }
+      if (algorithm.equals("HS512")) return current.decode(token);
+      if (algorithm.equals("HS256") && previous != null) return previous.decode(token);
+      throw new BadJwtException("Algoritmo de assinatura não aceito");
+    };
   }
 
   private static OAuth2TokenValidatorResult invalid() {

@@ -12,10 +12,13 @@ public class ContentService {
   public static final ZoneId ZONE = ZoneId.of("America/Sao_Paulo");
   private final ContentRepository repo;
   private final ContentAnalyticsRepository analytics;
+  private final ContentCache cache;
 
-  public ContentService(ContentRepository repo, ContentAnalyticsRepository analytics) {
+  public ContentService(
+      ContentRepository repo, ContentAnalyticsRepository analytics, ContentCache cache) {
     this.repo = repo;
     this.analytics = analytics;
+    this.cache = cache;
   }
 
   public static Instant startToday() {
@@ -23,8 +26,11 @@ public class ContentService {
   }
 
   public Map<String, Object> home(boolean rumors, List<String> topics) {
-    String hero = analytics.heroId(rumors, topics);
-    var result = new LinkedHashMap<>(analytics.home(rumors));
+    var key = new TreeSet<>(topics);
+    String hero = cache.get("hero:" + rumors + ":" + key, () -> analytics.heroId(rumors, topics));
+    var result =
+        new LinkedHashMap<>(
+            cache.<Map<String, Object>>get("home:" + rumors, () -> analytics.home(rumors)));
     result.put("hero", hero == null ? null : repo.find(hero));
     return result;
   }
@@ -32,14 +38,18 @@ public class ContentService {
   public Map<String, Object> topic(
       String user, String category, String company, String cursor, boolean rumors) {
     if (!category.matches(ContentModels.CATEGORY)) throw ApiException.missing();
-    var result = new LinkedHashMap<>(analytics.topic(category, rumors));
+    var result =
+        new LinkedHashMap<>(
+            cache.<Map<String, Object>>get(
+                "topic:" + category + ":" + rumors, () -> analytics.topic(category, rumors)));
     result.put(
         "feed", repo.feed(user, "for-you", rumors, category, company, cursor, 20, List.of()));
     return result;
   }
 
   public Map<String, Object> explore() {
-    return Map.of("topics", analytics.topics(), "people", analytics.people());
+    return cache.get(
+        "explore", () -> Map.of("topics", analytics.topics(), "people", analytics.people()));
   }
 
   public Map<String, Object> search(String q, boolean rumors) {

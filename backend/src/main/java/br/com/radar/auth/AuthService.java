@@ -4,12 +4,12 @@ import static br.com.radar.auth.AuthModels.*;
 import static br.com.radar.common.PostgresStore.*;
 
 import br.com.radar.common.*;
+import br.com.radar.config.TokenKeys;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
 import java.time.*;
 import java.util.*;
 import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -24,7 +24,9 @@ public class AuthService {
   private final String issuer;
   private final long accessSeconds, anonymousSeconds, refreshDays;
   private final String dummy;
-  private final SecretKeySpec key;
+  private final TokenKeys keys;
+  private final Duration maxLifetime;
+  private static final SecureRandom RANDOM = new SecureRandom();
   private final Duration refreshReuse;
   private final int bcryptStrength;
   private static final java.util.regex.Pattern BCRYPT_COST =
@@ -40,7 +42,8 @@ public class AuthService {
       @Value("${radar.security.refresh-days}") long refreshDays,
       @Value("${radar.security.refresh-reuse-seconds:600}") long refreshReuseSeconds,
       @Value("${radar.security.bcrypt-strength:10}") int bcryptStrength,
-      SecretKeySpec key) {
+      @Value("${radar.security.session-max-days:365}") long sessionMaxDays,
+      TokenKeys keys) {
     this.identities = identities;
     this.passwords = passwords;
     this.encoder = encoder;
@@ -50,7 +53,8 @@ public class AuthService {
     this.refreshDays = refreshDays;
     this.refreshReuse = Duration.ofSeconds(refreshReuseSeconds);
     this.bcryptStrength = bcryptStrength;
-    this.key = key;
+    this.keys = keys;
+    this.maxLifetime = sessionMaxDays <= 0 ? null : Duration.ofDays(sessionMaxDays);
     dummy = passwords.encode(UUID.randomUUID().toString());
   }
 
@@ -110,18 +114,32 @@ public class AuthService {
             token,
             UUID.randomUUID().toString(),
             hash(refresh),
-            now.plus(Duration.ofDays(refreshDays)),
+            hash(legacySuccessor(token)),
+            Duration.ofDays(refreshDays),
+            maxLifetime,
             now.minus(refreshReuse));
     var u = r.user();
+    // Troca repetida logo após o deploy: devolve o mesmo sucessor que a versão anterior entregou.
+    if (r.legacySuccessor()) refresh = legacySuccessor(token);
     return encode(
         u.getId(), u.getString("role"), u.getString("email") == null, r.sessionId(), refresh, now);
   }
 
+  /** Sucessor determinístico do refresh token: HMAC-SHA-512 com a chave derivada própria. */
   private String successor(String token) {
+    return mac(keys.refresh(), "refresh-successor/v2:" + token);
+  }
+
+  /** Sucessor da versão anterior (HS256 com o segredo cru): só para trocas repetidas no deploy. */
+  private String legacySuccessor(String token) {
+    return mac(keys.legacy(), "refresh-successor:" + token);
+  }
+
+  private static String mac(javax.crypto.SecretKey key, String data) {
     try {
-      var mac = Mac.getInstance("HmacSHA256");
+      var mac = Mac.getInstance(key.getAlgorithm());
       mac.init(key);
-      byte[] out = mac.doFinal(("refresh-successor:" + token).getBytes(StandardCharsets.UTF_8));
+      byte[] out = mac.doFinal(data.getBytes(StandardCharsets.UTF_8));
       return Base64.getUrlEncoder().withoutPadding().encodeToString(out);
     } catch (GeneralSecurityException e) {
       throw new IllegalStateException(e);
@@ -164,7 +182,9 @@ public class AuthService {
             .build();
     return new Tokens(
         encoder
-            .encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
+            .encode(
+                JwtEncoderParameters.from(
+                    JwsHeader.with(MacAlgorithm.HS512).keyId(TokenKeys.KEY_ID).build(), claims))
             .getTokenValue(),
         refresh,
         seconds);
@@ -172,7 +192,7 @@ public class AuthService {
 
   public static String randomToken() {
     byte[] bytes = new byte[48];
-    new SecureRandom().nextBytes(bytes);
+    RANDOM.nextBytes(bytes);
     return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
   }
 

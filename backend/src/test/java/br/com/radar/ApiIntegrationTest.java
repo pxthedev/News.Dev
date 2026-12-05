@@ -82,6 +82,146 @@ class ApiIntegrationTest {
             .asText();
     user = anonymous().get("token").asText();
     other = anonymous().get("token").asText();
+    // Matérias apagadas direto no banco acima não passam pelo repositório que limpa o cache.
+    contentCache.invalidateAll();
+  }
+
+  @Autowired br.com.radar.content.ContentCache contentCache;
+  @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+  @Autowired br.com.radar.common.RetentionWorker retention;
+
+  static final String SECRET = "integration-test-secret-at-least-32-bytes-long";
+
+  String sign(
+      com.nimbusds.jose.JWSAlgorithm algorithm,
+      javax.crypto.SecretKey key,
+      String keyId,
+      com.nimbusds.jwt.JWTClaimsSet claims)
+      throws Exception {
+    var jwt =
+        new com.nimbusds.jwt.SignedJWT(
+            new com.nimbusds.jose.JWSHeader.Builder(algorithm).keyID(keyId).build(), claims);
+    jwt.sign(new com.nimbusds.jose.crypto.MACSigner(key.getEncoded()));
+    return jwt.serialize();
+  }
+
+  com.nimbusds.jwt.JWTClaimsSet claimsLike(String token) {
+    var valid = jwtDecoder.decode(token);
+    return new com.nimbusds.jwt.JWTClaimsSet.Builder()
+        .issuer("radar-api")
+        .subject(valid.getSubject())
+        .issueTime(new java.util.Date())
+        .expirationTime(java.util.Date.from(Instant.now().plusSeconds(3600)))
+        .claim("sid", valid.getClaimAsString("sid"))
+        .claim("roles", List.of("USER"))
+        .build();
+  }
+
+  @Test
+  void accessTokensAreHs512AndLegacyHs256StillWorksUntilExpiry() throws Exception {
+    var header = json.readTree(Base64.getUrlDecoder().decode(user.substring(0, user.indexOf('.'))));
+    assertThat(header.get("alg").asText()).isEqualTo("HS512");
+    assertThat(header.get("kid").asText()).isEqualTo("v2");
+    var claims = claimsLike(user);
+    // Token emitido pela versão anterior (HS256 com o segredo cru) segue válido.
+    String legacy =
+        sign(
+            com.nimbusds.jose.JWSAlgorithm.HS256,
+            new javax.crypto.spec.SecretKeySpec(
+                SECRET.getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA256"),
+            null,
+            claims);
+    mvc.perform(get("/v1/me").header("Authorization", "Bearer " + legacy))
+        .andExpect(status().isOk());
+    // Outros algoritmos, ou HS512 com a chave crua (sem a derivação), são recusados.
+    String hs384 =
+        sign(
+            com.nimbusds.jose.JWSAlgorithm.HS384,
+            new javax.crypto.spec.SecretKeySpec(
+                (SECRET + SECRET).getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA384"),
+            null,
+            claims);
+    String rawHs512 =
+        sign(
+            com.nimbusds.jose.JWSAlgorithm.HS512,
+            new javax.crypto.spec.SecretKeySpec(
+                (SECRET + SECRET).getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA512"),
+            "v2",
+            claims);
+    String none = new com.nimbusds.jwt.PlainJWT(claims).serialize();
+    for (String token : List.of(hs384, rawHs512, none, "nao-e-um-jwt"))
+      mvc.perform(get("/v1/me").header("Authorization", "Bearer " + token))
+          .andExpect(status().isUnauthorized());
+  }
+
+  String sid(String token) {
+    return jwtDecoder.decode(token).getClaimAsString("sid");
+  }
+
+  @Test
+  void refreshSlidesIdleExpiryButRespectsTheAbsoluteLifetime() throws Exception {
+    var first = anonymous();
+    var renewed =
+        postJson(
+            "/v1/auth/refresh", Map.of("refreshToken", first.get("refreshToken").asText()), 200);
+    String expires =
+        jdbc.queryForObject(
+            "select data->>'expiresAt' from fionova.sessions where owner_id='' and id=?",
+            String.class,
+            sid(renewed.get("token").asText()));
+    assertThat(Instant.parse(expires)).isAfter(Instant.now().plus(java.time.Duration.ofDays(89)));
+    // Login há mais de um ano (teto padrão 365 dias): a renovação é recusada.
+    jdbc.update(
+        "update fionova.sessions set data = jsonb_set(data, '{startedAt}', to_jsonb(?::text))"
+            + " where owner_id='' and id=?",
+        Instant.now().minus(java.time.Duration.ofDays(400)).toString(),
+        sid(renewed.get("token").asText()));
+    postJson("/v1/auth/refresh", Map.of("refreshToken", renewed.get("refreshToken").asText()), 401);
+  }
+
+  @Test
+  void rotatedAccessStopsWorkingImmediatelyDespiteTheSessionCache() throws Exception {
+    var tokens = anonymous();
+    String access = tokens.get("token").asText();
+    id(access); // fica no cache de sessões
+    postJson("/v1/auth/refresh", Map.of("refreshToken", tokens.get("refreshToken").asText()), 200);
+    mvc.perform(get("/v1/me").header("Authorization", "Bearer " + access))
+        .andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void retentionRemovesRotatedSessionsWithTheirRefreshTokens() throws Exception {
+    var tokens = anonymous();
+    String oldSid = sid(tokens.get("token").asText());
+    var renewed =
+        postJson(
+            "/v1/auth/refresh", Map.of("refreshToken", tokens.get("refreshToken").asText()), 200);
+    String oldHash =
+        jdbc.queryForObject(
+            "select data->>'refreshHash' from fionova.sessions where owner_id='' and id=?",
+            String.class,
+            oldSid);
+    jdbc.update(
+        "update fionova.sessions set updated_at = now() - interval '2 days'"
+            + " where owner_id='' and id=?",
+        oldSid);
+    retention.clean();
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from fionova.sessions where owner_id='' and id=?",
+                Long.class,
+                oldSid))
+        .isZero();
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from fionova.refresh_tokens where owner_id='' and id=?",
+                Long.class,
+                oldHash))
+        .isZero();
+    postJson("/v1/auth/refresh", Map.of("refreshToken", tokens.get("refreshToken").asText()), 401);
+    mvc.perform(get("/v1/me").header("Authorization", "Bearer " + renewed.get("token").asText()))
+        .andExpect(status().isOk());
+    postJson("/v1/auth/refresh", Map.of("refreshToken", renewed.get("refreshToken").asText()), 200);
   }
 
   @Test
@@ -796,7 +936,8 @@ class ApiIntegrationTest {
               .encode(
                   org.springframework.security.oauth2.jwt.JwtEncoderParameters.from(
                       org.springframework.security.oauth2.jwt.JwsHeader.with(
-                              org.springframework.security.oauth2.jose.jws.MacAlgorithm.HS256)
+                              org.springframework.security.oauth2.jose.jws.MacAlgorithm.HS512)
+                          .keyId(br.com.radar.config.TokenKeys.KEY_ID)
                           .build(),
                       claims))
               .getTokenValue();

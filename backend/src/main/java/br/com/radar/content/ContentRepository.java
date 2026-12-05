@@ -16,10 +16,12 @@ import org.springframework.stereotype.Repository;
 public class ContentRepository {
   private final PostgresStore store;
   private final JsonStore json;
+  private final ContentCache cache;
 
-  public ContentRepository(PostgresStore store, JsonStore json) {
+  public ContentRepository(PostgresStore store, JsonStore json, ContentCache cache) {
     this.store = store;
     this.json = json;
+    this.cache = cache;
   }
 
   public Article decode(DocumentSnapshot doc) {
@@ -355,6 +357,7 @@ public class ContentRepository {
                     a.entities().stream()
                         .map(e -> Map.of("id", e.id(), "name", e.name(), "type", e.type()))
                         .toList())));
+    cache.invalidateAll();
   }
 
   public void delete(String id) {
@@ -365,6 +368,7 @@ public class ContentRepository {
           tx.delete(ref);
           return null;
         });
+    cache.invalidateAll();
   }
 
   public LiveEvent live(String id) {
